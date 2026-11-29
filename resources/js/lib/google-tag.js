@@ -73,10 +73,11 @@ export function startGoogleTag() {
 
         loaded = true;
         window.gtag('js', new Date());
+        window.gtag('config', tagId);
 
         const script = document.createElement('script');
         script.async = true;
-        script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(tagId)}`;
+        script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(tagId)}`;
         document.head.appendChild(script);
 
         const pending = read(sessionStorage, PENDING_KEY);

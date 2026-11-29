@@ -49,7 +49,7 @@ class GoogleTagTest extends TestCase
             $this->assertStringContainsString('https://ad.doubleclick.net', $match[1] ?? '', "{$label}: {$directive}");
         }
         $this->assertDoesNotMatchRegularExpression('/<script\b(?![^>]*\ssrc=")/i', (string) $response->getContent(), "{$label}: inline script.");
-        $response->assertDontSee('googletagmanager.com/gtm.js', false); // loaded by app.js after consent only
+        $response->assertDontSee('googletagmanager.com/gtag/js', false); // loaded by app.js after consent only
     }
 
     private function assertNoTag(TestResponse $response, string $label): void
