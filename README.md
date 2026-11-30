@@ -21,7 +21,7 @@ docker compose run --rm node npm run build
 ```
 
 - Site: http://localhost:37000. Mail catcher: http://localhost:8025.
-- Local seeding also creates demo tenants and users (`DemoSeeder`, password `password`); the theme showcase businesses come from `ShowcaseSeeder`, which `DemoSeeder` calls.
+- Local seeding also creates demo tenants and users (`DemoSeeder`, password `password`); the theme showcase businesses come from `ShowcaseSeeder`, which `DemoSeeder` calls, and their sample photos from `ShowcaseImageSeeder`.
 - Grant yourself `/admin` access: `php artisan platform:assign-role you@example.com super_admin` (in the php-fpm container, as `www-data`).
 - Tests: `php artisan test` (sequential, about 2.5 minutes).
 
@@ -109,6 +109,11 @@ dc exec -u www-data -e HOME=/tmp php-fpm php artisan db:seed --force
 # until 2099 on the non-public "demo" plan). Idempotent: existing businesses
 # and an existing "demo" plan are left untouched, so it is safe to run again.
 dc exec -u www-data -e HOME=/tmp php-fpm php artisan db:seed --class=ShowcaseSeeder --force
+
+# Sample photos for the showcase menus (CC0 / public domain, see
+# database/seeders/showcase-images/CREDITS.md). Fills only categories and items
+# without an image, so it is safe to run again and on existing showcase data.
+dc exec -u www-data -e HOME=/tmp php-fpm php artisan db:seed --class=ShowcaseImageSeeder --force
 ```
 
 Create the first super admin without a business (public registration always creates one):

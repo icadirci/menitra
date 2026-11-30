@@ -15,9 +15,10 @@ class DatabaseSeeder extends Seeder
         $this->call([PlanSeeder::class, MarketingFaqSeeder::class]);
 
         // Demo users and teams for local development only (see DemoSeeder; it
-        // also runs ShowcaseSeeder). In production ShowcaseSeeder runs on its own.
+        // also runs ShowcaseSeeder) and the showcase photos. In production
+        // ShowcaseSeeder and ShowcaseImageSeeder run on their own.
         if (! app()->isProduction()) {
-            $this->call(DemoSeeder::class);
+            $this->call([DemoSeeder::class, ShowcaseImageSeeder::class]);
         }
     }
 }
