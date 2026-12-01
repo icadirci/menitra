@@ -1,10 +1,10 @@
 {{-- Ornament band, language switcher, arch cover and title (MenuKonak). --}}
 @include('themes.classic.partials.ornament', ['id' => 'k-band-top', 'size' => 30])
 <div class="k-top">
-    <x-menu.language-switcher :locales="$menu->availableLocales" :current="$menu->locale" class="k-lang" />
+    <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$menu->availableLocales" :current="$menu->locale" class="k-lang" />
     <div class="k-arch">
         <div class="k-arch__inner">
-            <x-menu.home-link :menu="$menu" class="menu-home--fill">
+            <x-menu.home-link :query="$theme->demoQuery()" :menu="$menu" class="menu-home--fill">
                 @if ($menu->location->coverUrl ?? $menu->brand->coverUrl)
                     <img src="{{ $menu->location->coverUrl ?? $menu->brand->coverUrl }}" alt="{{ __('menu.cover_alt', ['name' => $menu->brand->name]) }}" width="254" height="338" loading="eager" fetchpriority="high">
                 @elseif ($menu->brand->logoUrl)

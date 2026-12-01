@@ -117,4 +117,22 @@ class ShowcaseDemoTest extends TestCase
 
         $this->get('http://localhost/m/konak')->assertOk()->assertSee('id="menu-demo-panel"', false);
     }
+
+    public function test_internal_links_keep_the_chosen_look(): void
+    {
+        $this->inTenant($this->tenant, fn () => $this->tenant->locales()->create(['locale' => 'en', 'sort_order' => 1]));
+        $suffix = '&amp;demo%5Bcategory_layout%5D=tiles';
+
+        $this->get('http://localhost/m/konak?demo[category_layout]=tiles')
+            ->assertOk()
+            ->assertSee('/m/konak/moda?lang=tr'.$suffix.'"', false)
+            ->assertSee('?lang=en'.$suffix.'"', false);
+
+        $this->get(self::PATH.'?demo[category_layout]=tiles')
+            ->assertOk()
+            ->assertSee('?lang=tr'.$suffix.'"', false)
+            ->assertSee('?lang=en'.$suffix.'"', false);
+
+        $this->get(self::PATH)->assertOk()->assertDontSee('demo%5B', false);
+    }
 }

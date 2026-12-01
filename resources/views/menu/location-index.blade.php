@@ -10,7 +10,7 @@
 
 @section('content')
     <main class="menu-index">
-        <x-menu.language-switcher :locales="$index->availableLocales" :current="$index->locale" class="menu-index__lang" />
+        <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$index->availableLocales" :current="$index->locale" class="menu-index__lang" />
         <header class="menu-index__header">
             @if ($index->brand->logoUrl)
                 <img src="{{ $index->brand->logoUrl }}" alt="{{ __('menu.logo_alt', ['name' => $index->brand->name]) }}" width="88" height="88" class="menu-index__logo">
@@ -24,7 +24,7 @@
         <ul class="menu-index__list">
             @foreach ($index->locations as $location)
                 <li>
-                    <a href="{{ $location->url }}?lang={{ $index->locale }}" class="menu-index__card">
+                    <a href="{{ $location->url }}?lang={{ $index->locale }}{{ $theme->demoQuery() }}" class="menu-index__card">
                         <span>
                             <strong>{{ $location->name }}</strong>
                             @if ($location->address)

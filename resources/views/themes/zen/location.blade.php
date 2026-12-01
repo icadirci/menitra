@@ -16,7 +16,7 @@
             <ul class="z-items">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="z-row" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="z-row" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="z-row__body">
                                 <span class="z-row__name">{{ $summary->name }}</span>
                                 <span class="z-row__desc">{{ $summary->description ?: $summary->typeLabel }}</span>

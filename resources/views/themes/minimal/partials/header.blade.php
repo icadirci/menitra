@@ -3,11 +3,11 @@
     @if ($menu->location->coverUrl ?? $menu->brand->coverUrl)
         <img src="{{ $menu->location->coverUrl ?? $menu->brand->coverUrl }}" alt="{{ __('menu.cover_alt', ['name' => $menu->brand->name]) }}" width="560" height="180" loading="eager" fetchpriority="high">
     @endif
-    <x-menu.language-switcher :locales="$menu->availableLocales" :current="$menu->locale" class="n-lang" />
+    <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$menu->availableLocales" :current="$menu->locale" class="n-lang" />
 </div>
 <header class="n-header">
     <div class="n-header__top">
-        <x-menu.home-link :menu="$menu" class="n-brand">
+        <x-menu.home-link :query="$theme->demoQuery()" :menu="$menu" class="n-brand">
             @if ($menu->brand->logoUrl)
                 <img class="n-mark" src="{{ $menu->brand->logoUrl }}" alt="{{ __('menu.logo_alt', ['name' => $menu->brand->name]) }}" width="44" height="44">
             @else

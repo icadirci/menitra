@@ -16,7 +16,7 @@
             <ul class="b-items">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="b-item" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="b-item" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="b-item__body">
                                 <span class="b-item__line">
                                     <span class="b-item__name">{{ $summary->name }}</span>

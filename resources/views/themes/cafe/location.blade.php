@@ -16,7 +16,7 @@
             <ul class="c-items">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="c-card" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="c-card" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="c-card__body">
                                 <span class="c-card__name">{{ $summary->name }}</span>
                                 <span class="c-muted">{{ $summary->description ?: $summary->typeLabel }}</span>

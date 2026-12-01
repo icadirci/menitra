@@ -15,7 +15,7 @@
         <section class="k-block" aria-labelledby="k-menus-title">
             <div class="k-heading"><h2 id="k-menus-title">{{ __('menu.menus') }}</h2><span aria-hidden="true"></span></div>
             @forelse ($menu->menus as $summary)
-                <a class="k-card" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                <a class="k-card" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                     <span class="k-card__body">
                         <span class="k-card__title">{{ $summary->name }}</span>
                         @if ($summary->description)

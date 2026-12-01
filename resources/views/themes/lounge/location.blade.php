@@ -20,7 +20,7 @@
             <ul class="l-items">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="l-row" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="l-row" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="l-row__body">
                                 <span class="l-row__name">{{ $summary->name }}</span>
                                 <span class="l-row__desc">{{ $summary->description ?: $summary->typeLabel }}</span>

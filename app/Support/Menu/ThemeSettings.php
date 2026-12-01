@@ -34,6 +34,15 @@ final readonly class ThemeSettings
         return new self($this->theme, $this->colors, $this->fontPair, $this->layout, $demo);
     }
 
+    /**
+     * Suffix for internal menu links after `?lang=...`: the showcase demo
+     * choices of this page view (ThemeDemo::query()), empty everywhere else.
+     */
+    public function demoQuery(): string
+    {
+        return $this->demo?->query() ?? '';
+    }
+
     public static function defaults(MenuTheme $theme): self
     {
         return self::fromArray($theme, $theme->defaults());

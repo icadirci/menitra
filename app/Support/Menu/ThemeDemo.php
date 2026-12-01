@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support\Menu;
 
+use App\Services\Menu\ShowcaseDemo;
+
 /**
  * Appearance controls of a showcase (demo) menu page, built by
  * ShowcaseDemo: the visitor tries layout options and the font pair through
@@ -31,6 +33,16 @@ final readonly class ThemeDemo
     public function resetUrl(): string
     {
         return $this->action.($this->hidden === [] ? '' : '?'.http_build_query($this->hidden));
+    }
+
+    /**
+     * Query suffix (`&demo[...]=...`) that internal menu links append after
+     * `?lang=...`, so the chosen look stays while the visitor moves between
+     * the branch, its menus and the languages.
+     */
+    public function query(): string
+    {
+        return $this->applied === [] ? '' : '&'.http_build_query([ShowcaseDemo::PARAMETER => $this->applied]);
     }
 
     /**

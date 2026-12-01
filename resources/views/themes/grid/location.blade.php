@@ -16,7 +16,7 @@
             <ul class="g-list">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="g-row" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="g-row" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="g-row__body">
                                 <span class="g-row__name">{{ $summary->name }}</span>
                                 <span class="g-muted">{{ $summary->description ?: $summary->typeLabel }}</span>

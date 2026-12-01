@@ -6,11 +6,11 @@
         @else
             <span class="g-blob" aria-hidden="true"></span>
         @endif
-        <x-menu.language-switcher :locales="$menu->availableLocales" :current="$menu->locale" class="g-lang" />
+        <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$menu->availableLocales" :current="$menu->locale" class="g-lang" />
     </div>
 </div>
 <header class="g-header">
-    <x-menu.home-link :menu="$menu" class="menu-home--logo">
+    <x-menu.home-link :query="$theme->demoQuery()" :menu="$menu" class="menu-home--logo">
         @if ($menu->brand->logoUrl)
             <img class="g-logo" src="{{ $menu->brand->logoUrl }}" alt="{{ __('menu.logo_alt', ['name' => $menu->brand->name]) }}" width="76" height="76">
         @else

@@ -15,7 +15,7 @@
         @if (count($menu->menus) > 1)
             <nav class="c-menus" aria-label="{{ __('menu.menus') }}">
                 @foreach ($menu->menus as $summary)
-                    <a href="{{ $summary->url }}?lang={{ $menu->locale }}" @if ($summary->slug === $menu->menu->slug) aria-current="page" @endif>
+                    <a href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}" @if ($summary->slug === $menu->menu->slug) aria-current="page" @endif>
                         {{ $summary->name }}
                         @if ($summary->servingHours !== [] && $live->isServing($summary))
                             <span class="c-dot" title="{{ __('menu.serving_now') }}"></span>
@@ -101,7 +101,7 @@
 
         @include('themes.cafe.partials.footer')
 
-        <x-menu.dock :menu="$menu" :cart="$theme->cartEnabled()" />
+        <x-menu.dock :query="$theme->demoQuery()" :menu="$menu" :cart="$theme->cartEnabled()" />
 
         @foreach ($menu->menu->categories as $category)
             @foreach ($category->items as $item)

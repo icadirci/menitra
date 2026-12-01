@@ -19,7 +19,7 @@
             <ul class="s-list s-list--cards">
                 @forelse ($menu->menus as $summary)
                     <li>
-                        <a class="s-row s-row--card" href="{{ $summary->url }}?lang={{ $menu->locale }}">
+                        <a class="s-row s-row--card" href="{{ $summary->url }}?lang={{ $menu->locale }}{{ $theme->demoQuery() }}">
                             <span class="s-item__body">
                                 <span class="s-item__name">{{ $summary->name }}</span>
                                 <span class="s-item__desc">{{ $summary->description ?: $summary->typeLabel }}</span>

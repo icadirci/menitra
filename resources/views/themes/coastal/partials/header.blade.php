@@ -5,14 +5,14 @@
         <img class="s-cover__img" src="{{ $menu->location->coverUrl ?? $menu->brand->coverUrl }}" alt="{{ __('menu.cover_alt', ['name' => $menu->brand->name]) }}" width="560" height="260" loading="eager" fetchpriority="high">
     @endif
     <div class="s-cover__top">
-        <x-menu.home-link :menu="$menu" class="menu-home--logo">
+        <x-menu.home-link :query="$theme->demoQuery()" :menu="$menu" class="menu-home--logo">
             @if ($menu->brand->logoUrl)
                 <img class="s-logo" src="{{ $menu->brand->logoUrl }}" alt="{{ __('menu.logo_alt', ['name' => $menu->brand->name]) }}" width="46" height="46">
             @else
                 <span class="s-logo" aria-hidden="true">{{ mb_substr($menu->brand->name, 0, 1) }}</span>
             @endif
         </x-menu.home-link>
-        <x-menu.language-switcher :locales="$menu->availableLocales" :current="$menu->locale" />
+        <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$menu->availableLocales" :current="$menu->locale" />
     </div>
     <svg class="s-wave" aria-hidden="true" viewBox="0 0 390 40" preserveAspectRatio="none"><path d="M0 22c24-14 41-14 65 0s41 14 65 0 41-14 65 0 41 14 65 0 41-14 65 0 41 14 65 0V40H0z"></path></svg>
 </div>

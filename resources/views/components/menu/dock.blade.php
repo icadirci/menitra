@@ -6,7 +6,7 @@
     top" and, with the `cart` option, the order list. Also renders the order
     list sheet and the toast. The phone's back button does the same (menu.js).
 --}}
-@props(['menu', 'cart' => false])
+@props(['menu', 'cart' => false, 'query' => ''])
 
 <div class="menu-dock" x-show="open === null && (scrolled{{ $cart ? ' || $store.cart.count > 0' : '' }})" x-cloak x-transition.opacity>
     <div class="menu-dock__bar">
@@ -19,7 +19,7 @@
             <span>{{ __('menu.clear_search') }}</span>
         </button>
         @if (count($menu->menus) > 1)
-            <a class="menu-dock__btn" href="{{ $menu->location->url }}?lang={{ $menu->locale }}" x-show="scrolled && cat === null && query === ''">
+            <a class="menu-dock__btn" href="{{ $menu->location->url }}?lang={{ $menu->locale }}{{ $query }}" x-show="scrolled && cat === null && query === ''">
                 <span class="menu-flip-rtl" aria-hidden="true">←</span>
                 <span>{{ __('menu.menus') }}</span>
             </a>

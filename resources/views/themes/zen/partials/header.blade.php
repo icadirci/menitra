@@ -2,14 +2,14 @@
 <div class="z-hero">
     <span class="z-watermark" aria-hidden="true">{{ mb_substr($menu->brand->name, 0, 1) }}</span>
     <div class="z-top">
-        <x-menu.home-link :menu="$menu" class="menu-home--logo">
+        <x-menu.home-link :query="$theme->demoQuery()" :menu="$menu" class="menu-home--logo">
             @if ($menu->brand->logoUrl)
                 <img class="z-seal" src="{{ $menu->brand->logoUrl }}" alt="{{ __('menu.logo_alt', ['name' => $menu->brand->name]) }}" width="44" height="44">
             @else
                 <span class="z-seal" aria-hidden="true">{{ mb_substr($menu->brand->name, 0, 1) }}</span>
             @endif
         </x-menu.home-link>
-        <x-menu.language-switcher :locales="$menu->availableLocales" :current="$menu->locale" />
+        <x-menu.language-switcher :query="$theme->demoQuery()" :locales="$menu->availableLocales" :current="$menu->locale" />
     </div>
     <header class="z-title">
         <span class="z-kicker">{{ $menu->brand->tagline ? $menu->brand->tagline.' · '.$menu->location->name : $menu->location->name }}</span>
