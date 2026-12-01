@@ -22,6 +22,10 @@
 <body class="menu-body">
     <div class="menu-root" data-theme="{{ $theme->key() }}" style="{{ $theme->cssVariables() }}">
         @yield('content')
+
+        @if ($theme->demo !== null)
+            <x-menu.demo-panel :demo="$theme->demo" />
+        @endif
     </div>
 </body>
 </html>

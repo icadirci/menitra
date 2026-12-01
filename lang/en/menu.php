@@ -140,4 +140,18 @@ return [
         'home' => 'Discover Menitra',
     ],
 
+    // Theme showcase "try the look" panel (ShowcaseDemo, components/menu/demo-panel).
+    'demo' => [
+        'button' => 'Try the look',
+        'title' => 'Try the look',
+        'intro' => 'This is a demo menu. Businesses pick these settings in their panel; your changes here are only shown on your screen and are not saved.',
+        'font_pair' => 'Typeface',
+        'on' => 'On',
+        'off' => 'Off',
+        'category_layout' => ['list' => 'List', 'tiles' => 'Tiles'],
+        'apply' => 'Apply',
+        'reset' => 'Back to default',
+        'close' => 'Close',
+    ],
+
 ];

@@ -923,3 +923,205 @@ span.menu-flip-rtl {
     width: 100%;
     height: 100%;
 }
+
+/* ---------------------------------------------------------------------------
+ * "Try the look" panel of the theme showcase menus (components/menu/demo-panel,
+ * ShowcaseDemo). Only rendered on demo businesses. Colours only from --menu-*
+ * pairs the contrast check covers (surface/primary, text/surface, muted/surface).
+ * ------------------------------------------------------------------------- */
+.menu-demo__toggle {
+    position: fixed;
+    inset-inline-end: 0;
+    top: 50%;
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 52px;
+    transform: translateY(-50%);
+    border: 0;
+    border-start-start-radius: 14px;
+    border-end-start-radius: 14px;
+    background: var(--menu-primary, #1c1917);
+    color: var(--menu-surface, #ffffff);
+    cursor: pointer;
+    box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.5);
+}
+
+.menu-demo__toggle svg {
+    animation: menu-demo-spin 6s linear infinite;
+}
+
+@keyframes menu-demo-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-demo__toggle svg {
+        animation: none;
+    }
+}
+
+.menu-demo__toggle:focus-visible,
+.menu-demo__close:focus-visible,
+.menu-demo__apply:focus-visible,
+.menu-demo__reset:focus-visible,
+.menu-demo__choice input:focus-visible + span {
+    outline: 3px solid var(--menu-accent, #b5401c);
+    outline-offset: 2px;
+}
+
+.menu-demo__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 69;
+    background: rgb(0 0 0 / 0.45);
+}
+
+.menu-demo__panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 70;
+    max-height: 85vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    border-start-start-radius: 20px;
+    border-start-end-radius: 20px;
+    background: var(--menu-surface, #ffffff);
+    color: var(--menu-text, #1c1917);
+    font-family: var(--menu-font-body, system-ui, sans-serif);
+    box-shadow: 0 -16px 40px -16px rgb(0 0 0 / 0.45);
+}
+
+@media (min-width: 640px) {
+    .menu-demo__panel {
+        inset-inline: auto 0;
+        top: 0;
+        width: 380px;
+        max-height: none;
+        border-radius: 0;
+        border-start-start-radius: 20px;
+        border-end-start-radius: 20px;
+    }
+}
+
+.menu-demo__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.menu-demo__title {
+    margin: 0;
+    font-family: var(--menu-font-heading, inherit);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.menu-demo__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid color-mix(in srgb, var(--menu-text, #1c1917) 16%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.menu-demo__intro {
+    margin: 8px 0 16px;
+    color: var(--menu-muted, #57534e);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.menu-demo__form {
+    display: grid;
+    gap: 16px;
+}
+
+.menu-demo__field {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.menu-demo__legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.menu-demo__choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.menu-demo__choice {
+    position: relative;
+}
+
+.menu-demo__choice input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.menu-demo__choice span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--menu-text, #1c1917) 22%, transparent);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.menu-demo__choice input:checked + span {
+    border-color: var(--menu-primary, #1c1917);
+    background: var(--menu-primary, #1c1917);
+    color: var(--menu-surface, #ffffff);
+}
+
+.menu-demo__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+}
+
+.menu-demo__apply {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--menu-primary, #1c1917);
+    color: var(--menu-surface, #ffffff);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.menu-demo__reset {
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+}

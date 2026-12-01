@@ -23,7 +23,16 @@ final readonly class ThemeSettings
         public array $colors,
         public ?MenuFontPair $fontPair = null,
         public array $layout = [],
+        public ?ThemeDemo $demo = null,
     ) {}
+
+    /**
+     * The same settings with the showcase "try the look" panel (ShowcaseDemo).
+     */
+    public function withDemo(ThemeDemo $demo): self
+    {
+        return new self($this->theme, $this->colors, $this->fontPair, $this->layout, $demo);
+    }
 
     public static function defaults(MenuTheme $theme): self
     {

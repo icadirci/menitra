@@ -140,4 +140,18 @@ return [
         'home' => 'اكتشف Menitra',
     ],
 
+    // Theme showcase "try the look" panel (ShowcaseDemo, components/menu/demo-panel).
+    'demo' => [
+        'button' => 'جرّب المظهر',
+        'title' => 'جرّب المظهر',
+        'intro' => 'هذه قائمة تجريبية. تختار المنشآت هذه الإعدادات من لوحتها؛ تظهر تغييراتك هنا على شاشتك فقط ولا تُحفظ.',
+        'font_pair' => 'الخط',
+        'on' => 'تشغيل',
+        'off' => 'إيقاف',
+        'category_layout' => ['list' => 'قائمة', 'tiles' => 'مربعات'],
+        'apply' => 'تطبيق',
+        'reset' => 'العودة إلى الافتراضي',
+        'close' => 'إغلاق',
+    ],
+
 ];

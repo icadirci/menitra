@@ -19,10 +19,13 @@ use Symfony\Component\HttpFoundation\Response;
  * to `classic` when the plan lacks the theme's feature (settings are kept)
  * or the theme isn't built yet (Phase 7), and renders it with exactly
  * $menu, $live and $theme (the tenant's saved settings of that theme merged
- * over its defaults). Adds ETag and short public caching.
+ * over its defaults). Adds ETag and short public caching. On the theme
+ * showcase menus ShowcaseDemo applies the visitor's "try the look" choices.
  */
 final class ThemeRenderer
 {
+    public function __construct(private readonly ShowcaseDemo $demo) {}
+
     public function menu(Request $request, ResolvedTenant $tenant, MenuSnapshot $snapshot): Response
     {
         return $this->render($request, $tenant, $snapshot, fn (MenuTheme $theme): string => $theme->view());
@@ -36,11 +39,12 @@ final class ThemeRenderer
     public function locationIndex(Request $request, ResolvedTenant $tenant, TenantLocations $locations): Response
     {
         $theme = $this->theme($tenant, null, fn (MenuTheme $theme): string => $theme->locationView());
+        $settings = $this->settings($request, $tenant, $theme);
 
         return $this->respond($request, view('menu.location-index', [
             'index' => $locations,
-            'theme' => $this->settings($tenant, $theme),
-        ]), "{$locations->version}.{$locations->locale}.{$theme->value}");
+            'theme' => $settings,
+        ]), "{$locations->version}.{$locations->locale}.{$theme->value}".$this->variant($settings));
     }
 
     public function theme(ResolvedTenant $tenant, ?string $locationTheme, \Closure $view): MenuTheme
@@ -57,12 +61,13 @@ final class ThemeRenderer
     private function render(Request $request, ResolvedTenant $tenant, MenuSnapshot $snapshot, \Closure $view): Response
     {
         $theme = $this->theme($tenant, $snapshot->location->theme, $view);
+        $settings = $this->settings($request, $tenant, $theme);
 
         return $this->respond($request, view($view($theme), [
             'menu' => $snapshot,
             'live' => LiveMenuState::for($snapshot->location),
-            'theme' => $this->settings($tenant, $theme),
-        ]), "{$snapshot->version}.{$snapshot->locale}.{$theme->value}");
+            'theme' => $settings,
+        ]), "{$snapshot->version}.{$snapshot->locale}.{$theme->value}".$this->variant($settings));
     }
 
     /**
@@ -71,10 +76,22 @@ final class ThemeRenderer
      * cached ResolvedTenant, so rendering runs no query; a settings change
      * bumps the tenant version and clears the resolution entries.
      */
-    private function settings(ResolvedTenant $tenant, MenuTheme $theme): ThemeSettings
+    private function settings(Request $request, ResolvedTenant $tenant, MenuTheme $theme): ThemeSettings
     {
         // `??`: an entry cached before B9 has no themeSettings property yet.
-        return ThemeSettings::fromStored($theme, ($tenant->themeSettings ?? [])[$theme->value] ?? null);
+        $settings = ThemeSettings::fromStored($theme, ($tenant->themeSettings ?? [])[$theme->value] ?? null);
+
+        return $this->demo->apply($request, $tenant, $theme, $settings);
+    }
+
+    /**
+     * ETag suffix of a showcase page with demo choices (another variant of the page).
+     */
+    private function variant(ThemeSettings $settings): string
+    {
+        $signature = $settings->demo?->signature() ?? '';
+
+        return $signature === '' ? '' : ".demo-{$signature}";
     }
 
     /**

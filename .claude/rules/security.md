@@ -22,6 +22,7 @@
 - Unknown slugs or QR codes return 404; inactive codes must not reveal which tenant they belong to.
 - QR codes are random and non-sequential; `/q/*` is rate limited.
 - The `lang` parameter is validated against the tenant's enabled locales before use.
+- The showcase "try the look" parameters (`demo[...]`, `ShowcaseDemo`) apply only on showcase businesses, only allow-listed layout values and font pairs (never colours or free text), to the page view only; nothing is stored.
 
 ## Panels
 - `/admin` and `/app` are registered for the central domain only and never on tenant subdomains or custom domains.

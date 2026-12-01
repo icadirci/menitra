@@ -141,4 +141,18 @@ return [
         'home' => 'Menitra’yı keşfedin',
     ],
 
+    // Theme showcase "try the look" panel (ShowcaseDemo, components/menu/demo-panel).
+    'demo' => [
+        'button' => 'Görünümü dene',
+        'title' => 'Görünümü deneyin',
+        'intro' => 'Bu bir demo menü. İşletmeler bu ayarları panelden seçer; burada yaptığınız değişiklikler yalnızca sizin ekranınızda görünür ve kaydedilmez.',
+        'font_pair' => 'Yazı tipi',
+        'on' => 'Açık',
+        'off' => 'Kapalı',
+        'category_layout' => ['list' => 'Liste', 'tiles' => 'Kutular'],
+        'apply' => 'Uygula',
+        'reset' => 'Varsayılana dön',
+        'close' => 'Kapat',
+    ],
+
 ];
