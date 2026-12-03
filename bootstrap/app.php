@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\MenuUnavailableException;
+use App\Exceptions\PlanLimitExceededException;
 use App\Http\Controllers\RobotsController;
 use App\Http\Middleware\EnforceImpersonation;
 use App\Http\Middleware\LogoutDeactivatedUsers;
@@ -68,6 +69,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // The desktop API answers JSON for every error (unknown routes and
         // methods under its prefix included).
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/desktop/*') || $request->expectsJson());
+
+        // Plan limits hit from the desktop API (e.g. max_tables): a JSON refusal, not a 500.
+        $exceptions->render(fn (PlanLimitExceededException $exception, Request $request) => $request->is('api/desktop/*')
+            ? response()->json(['error' => 'plan_limit', 'message' => $exception->getMessage()], 422)->header('Cache-Control', 'no-store')
+            : null);
 
         // Tenant hosts serve only GET menu routes: any other method is a 404
         // there (not 405), so central-only endpoints stay invisible.

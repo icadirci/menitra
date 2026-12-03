@@ -96,6 +96,7 @@
 - Desktop staff (`pos_staff`, from phase D2) never reach `/app`; their PIN hashes go only to authenticated devices of their tenant. Management writes from the desktop use the same services and policies' rules as `/app`.
 - POS staff are managed only through `PosStaffService` and `PosStaffPolicy` (owners everyone; managers only staff of their own branches, never "every branch" staff); the submitted branch is re-checked. PINs are stored only as PBKDF2 hashes (`PosPin`), entered twice and never shown again; `pin_hash`, `pin_salt` and `location_pos_settings.tax_number` (encrypted) are hidden from serialization.
 - The catalog is built only from the device's own tenant and branch through the tenant scope; its ETag is a payload hash (no shared cache keys).
+- Management writes need the device token **and** an `X-Staff-Token` of a manager signed in on that same till device (`AuthenticatePosStaff`). Staff tokens are random, hashed, 8-hour, device-bound and end on sign-out, PIN change and deactivation; wrong PINs lock the staff member (5 tries / 2 minutes) and unknown staff get the same answer. Records are looked up through the tenant scope and the device's branch only; the menu rule mirrors `MenuPolicy` (`DesktopMenuWriter`). The POS menu, business and branch details stay web-only.
 - Secrets never appear in URL paths; the `Authorization` header stays out of Sentry's header allow-list.
 
 ## Public forms

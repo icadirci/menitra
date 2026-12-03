@@ -57,6 +57,11 @@ final class PosStaffService
         $this->assertCurrentTenant($staff);
         $staff->update($this->attributes($data, $staff));
 
+        // A deactivated member is signed out of every device at once.
+        if (! $staff->is_active) {
+            app(PosStaffSessionService::class)->endAllFor($staff);
+        }
+
         return $staff;
     }
 
@@ -67,6 +72,7 @@ final class PosStaffService
     {
         $this->assertCurrentTenant($staff);
         $staff->forceFill(PosPin::hash(PosPin::validate($pin)))->save();
+        app(PosStaffSessionService::class)->endAllFor($staff);
     }
 
     public function delete(PosStaff $staff): void

@@ -25,4 +25,11 @@ return [
     'vat_rates' => [1, 10, 20],
     'default_vat_rate' => 10,
 
+    // Staff sessions (PIN sign-in on a device, needed for management writes):
+    // hours a session lasts, wrong PINs per staff member before a lock, and
+    // the lock in seconds.
+    'staff_session_hours' => (int) env('DESKTOP_STAFF_SESSION_HOURS', 8),
+    'pin_attempts' => 5,
+    'pin_lock_seconds' => 120,
+
 ];

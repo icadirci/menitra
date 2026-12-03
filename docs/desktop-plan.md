@@ -40,7 +40,7 @@ Oturum kuralları (launch-plan ile aynı):
 | D1 | Cihaz eşleştirme, cihaz token'ı, `desktop_pos` özelliği, `/app` "Masaüstü cihazlar" sayfası | M | 🟡 kod 2026-12-03 (testler yazıldı, **çalıştırılmadı**: Docker kapalıydı) |
 | D2 | POS ana veri şeması: alanlar, masa yerleşimi, KDV, mutfak istasyonu, `pos_staff`, şube POS ayarları | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**: Docker kapalıydı) |
 | D3 | Katalog uç noktası (tek anlık görüntü + ETag) | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**) |
-| D4 | Personel PIN oturumu + yönetim yazma uç noktaları (menü, masa, alan, personel, işletme) | L | ⬜ |
+| D4 | Personel PIN oturumu + yönetim yazma uç noktaları (menü, masa, alan, personel, işletme) | L | 🟡 kod 2026-12-05 (testler yazıldı, **çalıştırılmadı**) |
 | D5 | Satış verisi şeması + işlem yükleme uç noktası | L | ⬜ |
 | D6 | Canlı akış (`feed`), çoklu cihaz | M | ⬜ |
 | D7 | `/app` sayfaları: satış raporları, adisyon geçmişi (POS personeli, alanlar, KDV/istasyon, POS ayarları D2'de yapıldı) | L | ⬜ |
@@ -110,16 +110,18 @@ Uygulandı (2026-12-04):
 - `ETag` = JSON yükünün SHA-256'sı (önbellek yok; değişmeyen katalog sorgu maliyeti öder ama veri aktarmaz). `If-None-Match` eşleşirse 304. Sorgu sayısı ürün sayısından bağımsız.
 - Testler: `tests/Feature/Desktop/DesktopCatalogTest.php` (içerik, KDV/istasyon, masa/personel/ayarlar, 304, tenant izolasyonu, plan özelliği, sorgu bütçesi).
 
-## Faz D4: Personel oturumu ve yönetim yazmaları (L)
+## Faz D4: Personel oturumu ve yönetim yazmaları (L) 🟡
 
-- `POST /staff-sessions` (staff `public_id` + PIN) → 8 saatlik personel token'ı (hash'li, cihaza bağlı). Yanlış PIN: personel başına 5 deneme / 2 dk kilit.
-- Yönetim uç noktaları `X-Staff-Token` ister ve rol `manager` olmalı; cihaz rolü `pos` olmalı:
-  - alanlar: CRUD; masalar: oluştur (yeniden `LocationTableService`), yeniden adlandır, kapasite, düzen (toplu `PUT /tables/layout`), sil (yalnızca boş masa).
-  - kategoriler/ürünler/varyantlar: `MenuContentService` / `TranslationWriter` üzerinden (varsayılan dil yazılır, diğer diller dokunulmaz); fiyat; tükendi `StockService`.
-  - personel: `pos_staff` CRUD, PIN değişimi.
-  - şube POS ayarları.
-- Her yazma, `/app`'teki aynı servisleri ve plan limitlerini kullanır; masaüstüne özel iş kuralı yok.
-- Yeni kategori `location_pos_settings.pos_menu_id` menüsüne eklenir (kullanıcı kararı 2026-12-04); boşsa `422 pos_menu_missing`. Ürün, seçilen kategorinin menüsüne eklenir.
+Uygulandı (2026-12-05, migration `2026_12_05_100000_create_pos_staff_sessions_table`):
+
+- `POST /staff-sessions` (staff `public_id` + PIN) → 8 saatlik `mst_` token'ı (`pos_staff_sessions`, yalnızca SHA-256 hash, cihaza bağlı). `PosStaffSessionService`: yanlış PIN personel başına 5 deneme / 2 dk kilit; bilinmeyen, pasif veya başka şubenin personeli aynı `invalid_pin` cevabını alır. Oturum çıkışta, PIN değişince, personel pasif olunca, süresi dolunca ve cihaz iptal edilince biter. `DELETE /staff-sessions` çıkış.
+- `AuthenticatePosStaff`: `X-Staff-Token`, cihaz rolü `pos`, personel rolü `manager`.
+- Uç noktalar (ayrıntı `architecture/desktop-api.md` § Management writes): alanlar, masalar (+ `PUT /tables/layout`), kategoriler (+ `PUT /categories/order`), ürünler (tüm ürün `PUT`, varyantlar dahil) ve tükendi, personel (+ PIN), POS ayarları. Hepsi `/app`'in servisleriyle; kayıtlar tenant kapsamı + cihazın şubesiyle aranır.
+- Menü kuralı (`DesktopMenuWriter`, web yöneticisinin `MenuPolicy` kuralının karşılığı): menü şubeye bağlı olmalı; yalnızca bu şubede çalışan yönetici başka şubelerin de kullandığı menüyü değiştiremez (`menu_shared`), "tüm şubeler" personeli değiştirebilir. Yeni kategori POS menüsüne (`pos_menu_missing`). Ad varsayılan dilde yazılır, açıklama ve diğer diller korunur.
+- Masaüstünden yapılamayanlar: POS menüsü seçimi, işletme/şube adı, adres, telefon (web). "Tüm şubeler" personeli yalnızca sahip tarafından webden.
+- Plan limiti (`PlanLimitExceededException`) masaüstü API'sinde `422 plan_limit` JSON'u.
+- Plandan sapma: "yalnızca boş masa silinir" kuralı satış verisi olmadığı için D5'e kaldı.
+- Testler: `tests/Feature/Desktop/StaffSessionTest.php`, `DesktopManagementTest.php` (ortak yardımcı `Concerns/PairsDesktopDevices`).
 
 ## Faz D5: Satış verisi ve işlem yükleme (L)
 

@@ -11,6 +11,8 @@ Requested 2026-12-03. Menitra Desktop (`menitra-desktop`, Electron) is the point
 - [Endpoints](#endpoints)
 - [Errors](#errors)
 - [Catalog](#catalog)
+- [Staff sessions](#staff-sessions)
+- [Management writes](#management-writes)
 - [Data model](#data-model)
 - [Planned: staff sessions, sales](#planned-staff-sessions-sales)
 - [Tests](#tests)
@@ -67,7 +69,13 @@ Desktop → Authorization: Bearer mdt_…  → AuthenticateDesktopDevice
 | DELETE | `/api/desktop/v1/session` | device | D1 | Device unpairs itself (revokes its token) |
 | GET | `/api/desktop/v1/catalog` | device | D3 | Branch catalog snapshot, `ETag` |
 | POST | `/api/desktop/v1/staff-sessions` | device | D4 | Staff PIN → staff token |
-| … | areas, tables, categories, items, staff, settings | device + manager staff | D4 | Management writes |
+| DELETE | `/api/desktop/v1/staff-sessions` | device (+ `X-Staff-Token`) | D4 | Staff sign-out |
+| POST, PATCH, DELETE | `/areas`, `/areas/{id}` | till + manager | D4 | Dining areas |
+| POST, PATCH, DELETE, PUT | `/tables`, `/tables/{id}`, `/tables/layout` | till + manager | D4 | Tables and floor plan |
+| POST, PATCH, DELETE, PUT | `/categories`, `/categories/{id}`, `/categories/order` | till + manager | D4 | Categories |
+| POST, PUT, DELETE | `/items`, `/items/{public_id}`, `/items/{public_id}/sold-out` | till + manager | D4 | Items, variants, sold-out |
+| POST, PATCH, DELETE, PUT | `/staff`, `/staff/{public_id}`, `/staff/{public_id}/pin` | till + manager | D4 | Staff of the branch |
+| PATCH | `/pos-settings` | till + manager | D4 | Receipt details, service charge |
 | POST | `/api/desktop/v1/operations` | device | D5 | Upload sales operations (idempotent) |
 | GET | `/api/desktop/v1/feed?after=` | device | D6 | Applied operations since a sequence number |
 
@@ -99,6 +107,16 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 | 403 | `location_unavailable` | Branch deleted (an inactive branch — menu hidden from guests — keeps working at the till) |
 | 403 | `feature_unavailable` | Live plan lacks `desktop_pos` |
 | 422 | `invalid_code` | Unusable pairing code |
+| 422 | `invalid_pin` | Wrong PIN, or unknown / inactive / other branch's staff (same answer) |
+| 429 | `pin_locked` | 5 wrong PINs for this staff member: locked for 2 minutes |
+| 401 | `staff_unauthenticated` | Management write without a usable staff session of this device |
+| 403 | `staff_forbidden` | Signed-in staff member is not a manager |
+| 403 | `device_forbidden` | Management write from a `waiter` or `kitchen` device |
+| 404 | `not_found` | Record not at this branch (or of another tenant) |
+| 403 | `menu_shared` | A branch-only manager changing a menu other branches use too |
+| 422 | `pos_menu_missing` | New category, but no POS menu chosen on the web |
+| 422 | `staff_self` | A manager deleting, deactivating or demoting themselves |
+| 422 | `plan_limit` | A plan limit (e.g. `max_tables`) |
 | 429 | — | Throttled |
 
 ## Catalog
@@ -129,6 +147,20 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 - **`can_add_categories`:** true only when the branch's POS settings name a menu for categories created on the desktop (`pos_menu_id`, chosen in `/app`, decided 2026-12-04).
 - **Caching:** none on the server. `ETag` is the quoted SHA-256 of the response body; a matching `If-None-Match` answers `304` with no body. Devices poll every 30–60 seconds. The payload holds no timestamps of its own, so the ETag changes only when the data does.
 
+## Staff sessions
+
+Phase D4. `POST /staff-sessions` with `{"staff_id": "<public id>", "pin": "1234"}` on an authenticated device answers `201 {"token": "mst_…", "expires_at": "…", "staff": {"id", "name", "role"}}`. The staff member must be active and work at the device's branch (or at every branch). Wrong PINs are counted per staff member (5, then a 2-minute lock, `config/desktop.php`); unknown, inactive and other branches' staff get the same `invalid_pin`. The token is stored only as a SHA-256 hash in `pos_staff_sessions`, is bound to the device and lasts 8 hours. It ends on `DELETE /staff-sessions`, on a PIN change, on deactivation, and with its device (a revoked device fails authentication first). The desktop keeps it in memory only.
+
+## Management writes
+
+Phase D4. Header `X-Staff-Token` next to the device token; `AuthenticatePosStaff` requires a till (`pos`) device and a manager. Every write goes through the same services as `/app` (`LocationAreaService`, `LocationTableService` with QR codes and `max_tables`, `MenuContentService`, `StockService`, `PosStaffService`, `LocationPosSettingsService`); records are looked up through the tenant scope **and** the device's branch, anything else is `404 not_found`. Creates answer `201 {"id": …}`, updates `200 {"id": …}`, deletes and bulk updates `204`. The desktop then re-reads the catalog.
+
+- **Fields** (desktop names): tables `name`, `area_id`, `capacity`, `x`, `y`, `width`; layout `{"tables": [{"id", "x", "y", "width"?, "area_id"?}]}`; categories `name`, `station`, `vat_rate`, `visible`; order `{"ids": [...]}`; items (whole item, `PUT`) `category_id`, `name`, `price` (kuruş or null), `vat_rate` (null = category), `visible`, `variants: [{"id"?, "name", "price", "default"}]`; sold-out `{"sold_out": bool}`; staff `name`, `role`, `active`, `pin` (create only; `PUT /staff/{id}/pin` afterwards); POS settings `tax_office`, `tax_number`, `receipt_footer`, `service_charge_percent`.
+- **Menus** (`DesktopMenuWriter`, mirrors `MenuPolicy` for web managers): the menu must be attached to the branch; a manager who works only at this branch can't change a menu other branches also use (`menu_shared`); staff working at every branch can. New categories go to the POS menu chosen on the web. Names are written in the tenant's default language; the other fields of that translation (description) and other languages are kept. Variants: listed ones are updated (matched by id) or created, available ones missing from the list are deleted, unavailable ones (never sent to devices) stay.
+- **Staff:** only staff of this branch; "every branch" staff are owner-only on the web. New staff work at this branch. A manager can't delete, deactivate or demote themselves.
+- **Not from the desktop:** the POS menu choice, business name, branch name, address and phone (web only).
+- **Tables with sales:** deleting a table is allowed until sales data exists (D5 adds the check).
+
 ## Data model
 
 | Table | Columns | Constraints |
@@ -149,11 +181,13 @@ POS master data (phase D2, migration `2026_12_04_100000_create_pos_master_data`)
 | `pos_staff` 🔒 | `public_id` ulid, `location_id` nullable (null = every branch), `name` (≤ 64), `role` (`PosStaffRole`: manager, cashier, waiter, kitchen), `pin_hash` char(64), `pin_salt` char(32), `pin_iterations`, `is_active`, `sort_order` | composite FK to `locations` (cascade); PIN fields hidden from serialization |
 | `location_pos_settings` 🔒 | `location_id` (unique per tenant), `pos_menu_id` nullable, `tax_office`, `tax_number` (encrypted, hidden), `receipt_footer` (≤ 200), `service_charge_percent` (0–25) | FK (`tenant_id`, `pos_menu_id`) → `menus`, `ON DELETE SET NULL (pos_menu_id)`; the menu must be attached to the branch (`LocationPosSettingsService`) |
 
+`pos_staff_sessions` 🔒 (phase D4): `desktop_device_id`, `pos_staff_id`, `token_hash` (SHA-256 hex, unique), `expires_at`, `revoked_at` nullable; composite FKs to `desktop_devices` and `pos_staff` (cascade).
+
 Written only through `LocationAreaService`, `LocationTableService`, `MenuContentService`, `PosStaffService` and `LocationPosSettingsService`; `/app` pages: branch edit (areas, tables, POS settings action), category and item forms (station, VAT), "POS personeli" (`ManagePosStaff`, `PosStaffPolicy`: owners everyone, managers only staff of their own branches; "every branch" staff are owner-only).
 
-## Planned: staff sessions, sales
+## Planned: sales
 
-Phases D4–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
+Phases D5–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
 
 - Money in kuruş everywhere in the API.
 - Sales are an **operation log** (`pos_operations`, client ULIDs, server sequence `seq`), applied in order and idempotently; derived state lives in `pos_checks`, `pos_check_lines`, `pos_payments`, `pos_kitchen_tickets`. Other devices pull `feed?after={seq}`.
@@ -168,4 +202,6 @@ Phases D4–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
 - Auth: missing/unknown/revoked token → 401; suspended tenant → 403 and no context; deleted branch → 403; lost feature → 403 except `any-plan` routes; a device only ever sees its own tenant; no session cookie is set; routes don't exist on tenant subdomains.
 - Page: access by role, pairing action shows the code, revoke action.
 - Master data (`PosMasterDataTest`): VAT and station validation, areas and layout (same-branch only), PIN hashing and confirmation, POS settings menu must be attached, staff page by role, cross-tenant refusals.
+- Staff sessions (`StaffSessionTest`): hashed token, lock after wrong PINs, same answer for unknown/inactive/other-branch staff, manager + till device required, token bound to its device, sign-out / PIN change / deactivation / expiry / device revoke end it, every-branch staff.
+- Management writes (`DesktopManagementTest`): areas and tables of the branch (QR code, layout), other branches' records 404, `max_tables` as `plan_limit`, new categories to the POS menu, items with variants keeping the description, sold-out per branch, shared menus, other tenants never reached, staff rules incl. self-protection, POS settings without the POS menu.
 - Catalog (`DesktopCatalogTest`): content, VAT and stations, floor plan, staff and settings, 304/ETag, tenant isolation, plan feature, query budget.
