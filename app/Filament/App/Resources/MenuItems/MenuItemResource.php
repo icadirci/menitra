@@ -23,6 +23,7 @@ use App\Models\MenuItem;
 use App\Models\User;
 use App\Services\Menus\MenuContentService;
 use App\Support\Money;
+use App\Support\VatRate;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -116,6 +117,12 @@ class MenuItemResource extends Resource
                     Toggle::make('is_popular')->label(__('panels.app.items.fields.is_popular'))->default(false),
                     TextInput::make('calories')->label(__('panels.app.items.fields.calories'))->integer()->minValue(0)->maxValue(10000),
                     TextInput::make('preparation_minutes')->label(__('panels.app.items.fields.preparation_minutes'))->integer()->minValue(0)->maxValue(600),
+                    // Menitra Desktop: empty = the category's VAT rate.
+                    Select::make('vat_rate')
+                        ->label(__('panels.app.items.fields.vat_rate'))
+                        ->helperText(__('panels.app.items.fields.vat_rate_help'))
+                        ->options(VatRate::options())
+                        ->placeholder(__('panels.app.items.fields.vat_rate_category')),
                 ]),
             Section::make(__('panels.app.items.sections.details'))
                 ->columnSpanFull()

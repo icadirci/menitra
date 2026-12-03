@@ -23,18 +23,32 @@ class LocationTable extends Model
         'location_id',
         'name',
         'sort_order',
+        'location_area_id',
+        'capacity',
+        'pos_x',
+        'pos_y',
+        'pos_width',
     ];
 
     protected function casts(): array
     {
         return [
             'sort_order' => 'integer',
+            'capacity' => 'integer',
+            'pos_x' => 'integer',
+            'pos_y' => 'integer',
+            'pos_width' => 'integer',
         ];
     }
 
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function area(): BelongsTo
+    {
+        return $this->belongsTo(LocationArea::class, 'location_area_id');
     }
 
     public function qrCode(): HasOne

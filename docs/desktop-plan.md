@@ -16,6 +16,12 @@ Oturum kuralları (launch-plan ile aynı):
 - **Personel:** masaüstü personeli (yönetici, kasiyer, garson, mutfak) web ekibinden **ayrı** bir `pos_staff` kaydıdır: ad, rol, PIN (hash), şube. E-posta istemez, `max_members`'a sayılmaz. Hem masaüstünden hem `/app`'ten yönetilir.
 - **Menü iki yönlü:** yönetici PIN'i ile masaüstünden kategori, ürün, fiyat, varyant ve tükendi bilgisi düzenlenir ve menitra.com'a yazılır (QR menü de güncellenir). Web'deki değişiklikler masaüstüne iner.
 
+## Kullanıcının verdiği kararlar (2026-12-04)
+
+- **KDV:** Türkiye'deki standart oranlar (%1, %10, %20; varsayılan %10). İşletme kendisi değiştirebilir: kategori başına oran, ürün başına isteğe bağlı farklı oran (boş = kategorinin oranı). İzin verilen liste `config/desktop.php` `vat_rates`.
+- **Masaüstünden eklenen kategori/ürünün menüsü:** menitra.com'da seçilir. Şube düzenleme sayfasındaki "POS ayarları" (`location_pos_settings.pos_menu_id`, şubeye bağlı bir menü olmalı). Seçilmemişse masaüstü yeni kategori ekleyemez (katalogda `pos.can_add_categories = false`); mevcut kategorilere ürün eklemek her zaman mümkün.
+- **Saklama ve KVKK:** satış kayıtları ilk etapta **süresiz** tutulur; müşteri telefonu tutulabilir (şifreli sütun). Süre politikası D8'de yeniden değerlendirilir.
+
 ## Teknik kararlar (2026-12-03, bu planla birlikte)
 
 - **Kimlik doğrulama paketsiz:** Sanctum/Passport kurulmaz (yeni bağımlılık onayı gerekirdi). `/app`'te tek kullanımlık, 10 dakika geçerli **eşleştirme kodu** üretilir; masaüstü kodu girer ve bir **cihaz token'ı** alır. Token yalnızca SHA-256 hash olarak saklanır, `Authorization: Bearer` ile gönderilir. Cihaz `/app`'ten iptal edilebilir.
@@ -32,12 +38,12 @@ Oturum kuralları (launch-plan ile aynı):
 |---|---|---|---|
 | D0 | Kapsam, plan ve mimari dokümanı | S | ✅ 2026-12-03 |
 | D1 | Cihaz eşleştirme, cihaz token'ı, `desktop_pos` özelliği, `/app` "Masaüstü cihazlar" sayfası | M | 🟡 kod 2026-12-03 (testler yazıldı, **çalıştırılmadı**: Docker kapalıydı) |
-| D2 | POS ana veri şeması: alanlar, masa yerleşimi, KDV, mutfak istasyonu, `pos_staff`, şube POS ayarları | M | ⬜ |
-| D3 | Katalog uç noktası (tek anlık görüntü + ETag) | M | ⬜ |
+| D2 | POS ana veri şeması: alanlar, masa yerleşimi, KDV, mutfak istasyonu, `pos_staff`, şube POS ayarları | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**: Docker kapalıydı) |
+| D3 | Katalog uç noktası (tek anlık görüntü + ETag) | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**) |
 | D4 | Personel PIN oturumu + yönetim yazma uç noktaları (menü, masa, alan, personel, işletme) | L | ⬜ |
 | D5 | Satış verisi şeması + işlem yükleme uç noktası | L | ⬜ |
 | D6 | Canlı akış (`feed`), çoklu cihaz | M | ⬜ |
-| D7 | `/app` sayfaları: POS personeli, alanlar ve masa düzeni alanları, KDV/istasyon, satış raporları, POS ayarları | L | ⬜ |
+| D7 | `/app` sayfaları: satış raporları, adisyon geçmişi (POS personeli, alanlar, KDV/istasyon, POS ayarları D2'de yapıldı) | L | ⬜ |
 | D8 | Sağlamlaştırma: saklama süresi, admin görünümü, yük ve güvenlik testleri, `isAvailable()` açılışı | M | ⬜ |
 
 ### Masaüstü (menitra-desktop) — ayrıntılar `menitra-desktop/CLAUDE.md`
@@ -84,23 +90,25 @@ docker exec -u www-data -e HOME=/tmp restano-php-fpm-1 php artisan test --filter
 docker exec restano-php-fpm-1 vendor/bin/pint
 ```
 
-## Faz D2: POS ana veri şeması (M)
+## Faz D2: POS ana veri şeması (M) 🟡
 
-- `location_areas` 🔒 (`location_id`, `name` ≤ 64, `sort_order`), unique (`tenant_id`, `location_id`, `name`).
-- `location_tables` eklemeleri: `location_area_id` nullable (composite FK, `ON DELETE SET NULL (location_area_id)`), `capacity` smallint default 4, `pos_x`, `pos_y`, `pos_width` smallint nullable (masa düzeni). Masa oluşturma yine `LocationTableService` (QR kodu + `max_tables`).
-- `menu_categories.kitchen_station` (`KitchenStation` enum: `hot`, `cold`, `grill`, `bar`; default `hot`).
-- `menu_items.vat_rate` smallint default 10, check `IN (0, 1, 10, 20)`.
-- `pos_staff` 🔒 (`public_id` ulid, `location_id` nullable = tüm şubeler, `name`, `role` (`PosStaffRole`: `manager`, `cashier`, `waiter`, `kitchen`), `pin_hash`, `pin_salt`, `is_active`, `sort_order`). PIN: PBKDF2-SHA256, 120 000 tur, staff başına salt (masaüstü WebCrypto ile çevrimdışı doğrular). Aynı şubede aynı PIN yasak.
-- `location_pos_settings` 🔒 (`location_id` unique, `tax_office`, `tax_number` (encrypted), `receipt_footer`, `service_charge_percent` 0–20, `check_number_next`).
-- Önbellek: bu tablolardaki değişiklikler katalog sürümünü artırır (D3).
-- **Sorulacak:** varsayılan KDV oranı (yemek %10, alkollü içecek %20); kategori bazlı varsayılan mı istenir?
+Uygulandı (2026-12-04, migration `2026_12_04_100000_create_pos_master_data`, yalnızca ekleme):
 
-## Faz D3: Katalog uç noktası (M)
+- `location_areas` 🔒 (`location_id`, `name` ≤ 64, `sort_order`), unique (`tenant_id`, `location_id`, `name`) ve (`tenant_id`, `location_id`, `id`). Servis: `LocationAreaService`. `/app`: şube düzenleme → "Alanlar" ilişki yöneticisi.
+- `location_tables` eklemeleri: `location_area_id` (composite FK `(tenant_id, location_id, location_area_id)` → aynı şubenin alanı, `ON DELETE SET NULL (location_area_id)`), `capacity` 1–99 (default 4), `pos_x`/`pos_y` 0–10000, `pos_width` 40–1000. `LocationTableService::create/update` alan ve kapasiteyi, `updateLayout()` toplu konumu yazar. Masa oluşturma yine QR kodu + `max_tables`.
+- `menu_categories.kitchen_station` (`KitchenStation`: `hot`, `cold`, `grill`, `bar`; default `hot`) ve `menu_categories.vat_rate` (default 10). `menu_items.vat_rate` nullable (boş = kategorinin oranı). Doğrulama `VatRate` (izin verilen liste `config/desktop.php`). `MenuContentService` yazar; `/app` kategori ve ürün formlarında seçilir.
+- `pos_staff` 🔒 (`public_id` ulid, `location_id` nullable = tüm şubeler, `name` ≤ 64, `role` (`PosStaffRole`: `manager`, `cashier`, `waiter`, `kitchen`), `pin_hash` char(64), `pin_salt` char(32), `pin_iterations`, `is_active`, `sort_order`). PIN 4 hane; `PosPin`: PBKDF2-SHA256, 100 000 tur, 16 bayt rastgele salt (hex, UTF-8 bayt olarak kullanılır), 32 bayt çıktı (hex). Servis `PosStaffService`, politika `PosStaffPolicy` (sahip herkesi; yönetici yalnızca kendi şubelerinin personelini; "tüm şubeler" personeli yalnızca sahip). `/app`: "POS personeli" sayfası (`ManagePosStaff`, PIN iki kez girilir, bir daha gösterilmez).
+- `location_pos_settings` 🔒 (`location_id` unique, `pos_menu_id` (composite FK → `menus`, set null), `tax_office`, `tax_number` (encrypted, hidden), `receipt_footer` ≤ 200, `service_charge_percent` 0–25). Servis `LocationPosSettingsService` (menü şubeye bağlı olmalı). `/app`: şube düzenleme başlığında "POS ayarları" eylemi.
+- Plandan sapmalar: aynı şubede aynı PIN yasağı uygulanmadı (hash'ler tuzlu olduğundan kontrol tüm personeli denemeyi gerektirir; masaüstünde personel önce seçilir, sonra PIN girilir). Adisyon sayacı (`check_number_next`) D5'e kaldı. Önbellek sürümü yerine katalog ETag'i yükün hash'i (D3).
+- Testler: `tests/Feature/Desktop/PosMasterDataTest.php`.
 
-- `GET /api/desktop/v1/catalog` → cihazın şubesi için tek JSON: işletme (ad, para birimi), şube (ad, adres, telefon, saat dilimi, POS ayarları), alanlar, masalar, personel (PIN hash + salt; yalnızca aktifler), şubeye bağlı **aktif** menülerin kategorileri (yayında olmayanlar dahil, POS için), ürünler (varsayılan dildeki ad, fiyat, KDV, istasyon, varyantlar, `is_available`), şubedeki tükendi durumları.
-- `ETag` = katalog sürümü (tenant içerik sürümü + şube sürümü + POS sürümü). `If-None-Match` → 304. Masaüstü 30–60 sn'de bir sorar.
-- Ürünler `public_id` ile, masalar/kategoriler tenant kapsamlı sayısal id ile (yalnızca kimliği doğrulanmış cihaza; her istek tenant scope'tan geçer).
-- Testler: başka tenant/şube verisi asla gelmez, gizli/silinmiş içerik, 304, sorgu bütçesi.
+## Faz D3: Katalog uç noktası (M) 🟡
+
+Uygulandı (2026-12-04):
+
+- `GET /api/desktop/v1/catalog` (`CatalogController` → `DesktopCatalog::build()`), `desktop_pos` gerekir. İçerik: `business`, `location`, `pos` (vergi bilgisi, fiş altı, servis %, `can_add_categories`, `vat_rates`, `default_vat_rate`), `areas`, `tables`, `staff` (yalnızca aktif; bu şube + tüm şubeler; PIN hash/salt/tur), `menus` (şubeye bağlı tümü, `active` bayrağı), `categories` (gizliler dahil, `visible` bayrağı), `items` (`public_id`, fiyat kuruş, etkin `vat_rate` + `vat_rate_override`, `visible`, `available`, şubedeki `sold_out`/`sold_out_until`, varyantlar). Adlar tenant'ın varsayılan dilinde.
+- `ETag` = JSON yükünün SHA-256'sı (önbellek yok; değişmeyen katalog sorgu maliyeti öder ama veri aktarmaz). `If-None-Match` eşleşirse 304. Sorgu sayısı ürün sayısından bağımsız.
+- Testler: `tests/Feature/Desktop/DesktopCatalogTest.php` (içerik, KDV/istasyon, masa/personel/ayarlar, 304, tenant izolasyonu, plan özelliği, sorgu bütçesi).
 
 ## Faz D4: Personel oturumu ve yönetim yazmaları (L)
 
@@ -111,7 +119,7 @@ docker exec restano-php-fpm-1 vendor/bin/pint
   - personel: `pos_staff` CRUD, PIN değişimi.
   - şube POS ayarları.
 - Her yazma, `/app`'teki aynı servisleri ve plan limitlerini kullanır; masaüstüne özel iş kuralı yok.
-- **Sorulacak:** masaüstünden yeni menü/kategori oluşturulduğunda hangi menüye eklenir? Öneri: şubenin ilk aktif menüsü; birden fazlaysa masaüstünde seçim.
+- Yeni kategori `location_pos_settings.pos_menu_id` menüsüne eklenir (kullanıcı kararı 2026-12-04); boşsa `422 pos_menu_missing`. Ürün, seçilen kategorinin menüsüne eklenir.
 
 ## Faz D5: Satış verisi ve işlem yükleme (L)
 
@@ -119,7 +127,7 @@ docker exec restano-php-fpm-1 vendor/bin/pint
 - `POST /api/desktop/v1/operations` (en çok 200 işlem): her işlem idempotent (`public_id` daha önce varsa önceki sonuç döner). Sunucu fiyatı/KDV'yi istemciden alır ama kaydeder; kalem tutarları kuruş, toplamlar sunucuda yeniden hesaplanır ve farklıysa uyarı olarak işaretlenir.
 - Adisyon numarası: şube başına sayaç, sunucu atar; çevrimdışı açılan adisyon geçici numara gösterir, ilk senkronda kalıcı numara gelir.
 - Plan özelliği kaybedilse bile **yükleme kabul edilir** (satış verisi asla kaybolmaz); yalnızca yeni cihaz eşleştirme ve katalog düzenleme kapanır.
-- **Sorulacak:** satış kayıtlarının saklama süresi (VUK: 5 yıl önerilir), müşteri telefonu tutulsun mu (KVKK)?
+- Saklama: süresiz (kullanıcı kararı 2026-12-04); müşteri telefonu `encrypted` cast ile, `/admin`'de ve loglarda gösterilmez.
 
 ## Faz D6: Canlı akış (M)
 

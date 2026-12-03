@@ -77,6 +77,22 @@ class Location extends Model
         return $this->hasMany(LocationMenu::class);
     }
 
+    /**
+     * Dining areas (Menitra Desktop floor plan).
+     */
+    public function areas(): HasMany
+    {
+        return $this->hasMany(LocationArea::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Till settings (receipt, service charge, desktop menu); null = defaults.
+     */
+    public function posSetting(): HasOne
+    {
+        return $this->hasOne(LocationPosSetting::class);
+    }
+
     public function itemStates(): HasMany
     {
         return $this->hasMany(LocationItemState::class);

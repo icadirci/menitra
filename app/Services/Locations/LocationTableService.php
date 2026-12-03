@@ -8,6 +8,7 @@ use App\Enums\PlanFeature;
 use App\Exceptions\CrossTenantWriteException;
 use App\Exceptions\PlanLimitExceededException;
 use App\Models\Location;
+use App\Models\LocationArea;
 use App\Models\LocationTable;
 use App\Models\QrCode;
 use App\Services\Subscription\FeatureGate;
@@ -37,7 +38,7 @@ final class LocationTableService
     ) {}
 
     /**
-     * @param  array<string, mixed>  $data  name, sort_order
+     * @param  array<string, mixed>  $data  name, sort_order, location_area_id, capacity, pos_x, pos_y, pos_width
      *
      * @throws PlanLimitExceededException
      * @throws ValidationException
@@ -51,7 +52,14 @@ final class LocationTableService
             $this->lockTenantAndCheckLimit(1);
             $this->assertNamesFree($location, [$name]);
 
-            return $this->createWithCode($location, $name, (int) ($data['sort_order'] ?? $this->nextSortOrder($location)));
+            $table = $this->createWithCode($location, $name, (int) ($data['sort_order'] ?? $this->nextSortOrder($location)));
+            $posDetails = $this->posDetails($location, $data);
+
+            if ($posDetails !== []) {
+                $table->update($posDetails);
+            }
+
+            return $table;
         });
     }
 
@@ -95,7 +103,7 @@ final class LocationTableService
      * Renames a table; its code's label follows when it still shows the old
      * name. The branch never changes.
      *
-     * @param  array<string, mixed>  $data  name, sort_order
+     * @param  array<string, mixed>  $data  name, sort_order, location_area_id, capacity, pos_x, pos_y, pos_width
      *
      * @throws ValidationException
      */
@@ -114,6 +122,7 @@ final class LocationTableService
             $table->update([
                 'name' => $name,
                 'sort_order' => (int) ($data['sort_order'] ?? $table->sort_order),
+                ...$this->posDetails($table->location()->withTrashed()->firstOrFail(), $data),
             ]);
 
             $code = $table->qrCode;
@@ -124,6 +133,87 @@ final class LocationTableService
 
             return $table;
         });
+    }
+
+    /**
+     * Floor-plan positions of many tables of one branch at once (Menitra
+     * Desktop "Masa düzeni"). Tables of other branches are refused.
+     *
+     * @param  list<array<string, mixed>>  $positions  id, pos_x, pos_y, pos_width, location_area_id (optional)
+     *
+     * @throws ValidationException
+     */
+    public function updateLayout(Location $location, array $positions): void
+    {
+        $this->assertUsableLocation($location);
+
+        DB::transaction(function () use ($location, $positions): void {
+            $tables = LocationTable::query()
+                ->where('location_id', $location->getKey())
+                ->whereIn('id', array_map(fn ($row): int => (int) (is_array($row) ? ($row['id'] ?? 0) : 0), $positions))
+                ->get()
+                ->keyBy('id');
+
+            foreach ($positions as $row) {
+                $table = is_array($row) ? $tables->get((int) ($row['id'] ?? 0)) : null;
+
+                if ($table === null) {
+                    throw ValidationException::withMessages(['tables' => __('desktop.errors.table_unknown')]);
+                }
+
+                $table->update($this->posDetails($location, $row));
+            }
+        });
+    }
+
+    /**
+     * Validated area, capacity and position fields present in $data (absent
+     * keys are left alone). The area must belong to the same branch.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, int|null>
+     *
+     * @throws ValidationException
+     */
+    private function posDetails(Location $location, array $data): array
+    {
+        $details = [];
+
+        if (array_key_exists('location_area_id', $data)) {
+            $areaId = $data['location_area_id'];
+
+            if ($areaId !== null && $areaId !== '') {
+                $exists = LocationArea::query()->where('location_id', $location->getKey())->whereKey((int) $areaId)->exists();
+
+                if (! $exists) {
+                    throw ValidationException::withMessages(['location_area_id' => __('desktop.errors.area_unknown')]);
+                }
+            }
+
+            $details['location_area_id'] = $areaId === null || $areaId === '' ? null : (int) $areaId;
+        }
+
+        foreach (['capacity' => [1, 99], 'pos_x' => [0, 10000], 'pos_y' => [0, 10000], 'pos_width' => [40, 1000]] as $field => [$min, $max]) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+
+            if ($field !== 'capacity' && ($data[$field] === null || $data[$field] === '')) {
+                $details[$field] = null;
+
+                continue;
+            }
+
+            $value = filter_var($data[$field], FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+
+            if ($value === false) {
+                throw ValidationException::withMessages([$field => __('validation.between.numeric', ['attribute' => $field, 'min' => $min, 'max' => $max])]);
+            }
+
+            $details[$field] = $value;
+        }
+
+        return $details;
     }
 
     /**

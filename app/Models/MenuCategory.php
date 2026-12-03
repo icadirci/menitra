@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\KitchenStation;
 use App\Enums\MediaType;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasTenantMedia;
@@ -24,12 +25,16 @@ class MenuCategory extends Model
     protected $fillable = [
         'is_visible',
         'sort_order',
+        'kitchen_station',
+        'vat_rate',
     ];
 
     protected function casts(): array
     {
         return [
             'is_visible' => 'boolean',
+            'kitchen_station' => KitchenStation::class,
+            'vat_rate' => 'integer',
         ];
     }
 

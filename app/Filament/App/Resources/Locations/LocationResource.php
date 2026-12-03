@@ -13,6 +13,7 @@ use App\Filament\App\Resources\Locations\Pages\CreateLocation;
 use App\Filament\App\Resources\Locations\Pages\EditLocation;
 use App\Filament\App\Resources\Locations\Pages\ListLocations;
 use App\Filament\App\Resources\Locations\Pages\ViewLocation;
+use App\Filament\App\Resources\Locations\RelationManagers\AreasRelationManager;
 use App\Filament\App\Resources\Locations\RelationManagers\SpecialHoursRelationManager;
 use App\Filament\App\Resources\Locations\RelationManagers\TablesRelationManager;
 use App\Filament\App\Support\PanelContext;
@@ -20,6 +21,7 @@ use App\Filament\App\Support\ServiceCall;
 use App\Models\Location;
 use App\Models\TenantMembership;
 use App\Services\Locations\LocationService;
+use App\Services\Pos\LocationPosSettingsService;
 use App\Services\Themes\ThemeService;
 use App\Tenancy\TenantContext;
 use BackedEnum;
@@ -321,6 +323,64 @@ class LocationResource extends Resource
             && ($theme === $record?->theme || app(ThemeService::class)->planAllows($tenant, $theme));
     }
 
+    /**
+     * Menitra Desktop till settings of the branch (receipt details, service
+     * charge, the menu that categories created on the desktop go to).
+     * LocationPolicy::update; written through LocationPosSettingsService.
+     */
+    public static function posSettingsAction(): Action
+    {
+        return Action::make('posSettings')
+            ->label(__('panels.app.pos_settings.action'))
+            ->icon(Heroicon::OutlinedComputerDesktop)
+            ->color('gray')
+            ->authorize('update')
+            ->visible(fn (Location $record): bool => ! $record->trashed())
+            ->modalHeading(__('panels.app.pos_settings.title'))
+            ->modalDescription(__('panels.app.pos_settings.description'))
+            ->modalWidth('lg')
+            ->fillForm(function (Location $record): array {
+                $setting = app(LocationPosSettingsService::class)->for($record);
+
+                return [
+                    'pos_menu_id' => $setting->pos_menu_id,
+                    'tax_office' => $setting->tax_office,
+                    'tax_number' => $setting->tax_number,
+                    'receipt_footer' => $setting->receipt_footer,
+                    'service_charge_percent' => $setting->service_charge_percent ?? 0,
+                ];
+            })
+            ->schema([
+                Select::make('pos_menu_id')
+                    ->label(__('panels.app.pos_settings.fields.pos_menu'))
+                    ->helperText(__('panels.app.pos_settings.fields.pos_menu_help'))
+                    ->options(fn (Location $record): array => $record->menus()->with('translations')->get()
+                        ->mapWithKeys(fn ($menu): array => [$menu->getKey() => $menu->translate()?->name ?? $menu->slug])
+                        ->all())
+                    ->placeholder(__('panels.app.pos_settings.fields.pos_menu_none')),
+                TextInput::make('tax_office')
+                    ->label(__('panels.app.pos_settings.fields.tax_office'))
+                    ->maxLength(64),
+                TextInput::make('tax_number')
+                    ->label(__('panels.app.pos_settings.fields.tax_number'))
+                    ->maxLength(32),
+                TextInput::make('receipt_footer')
+                    ->label(__('panels.app.pos_settings.fields.receipt_footer'))
+                    ->placeholder(__('panels.app.pos_settings.fields.receipt_footer_placeholder'))
+                    ->maxLength(200),
+                Select::make('service_charge_percent')
+                    ->label(__('panels.app.pos_settings.fields.service_charge'))
+                    ->options([0 => __('panels.app.pos_settings.fields.service_charge_none'), 5 => '%5', 10 => '%10', 15 => '%15'])
+                    ->selectablePlaceholder(false)
+                    ->default(0),
+            ])
+            ->successNotificationTitle(__('panels.app.pos_settings.saved'))
+            ->action(function (Location $record, array $data, Action $action): void {
+                ServiceCall::run(fn () => app(LocationPosSettingsService::class)->save($record, $data), statePath: null);
+                $action->success();
+            });
+    }
+
     public static function makeDefaultAction(): Action
     {
         return Action::make('makeDefault')
@@ -363,6 +423,7 @@ class LocationResource extends Resource
     {
         return [
             SpecialHoursRelationManager::class,
+            AreasRelationManager::class,
             TablesRelationManager::class,
         ];
     }

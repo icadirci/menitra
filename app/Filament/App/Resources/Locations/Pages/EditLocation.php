@@ -22,6 +22,7 @@ class EditLocation extends EditRecord
     {
         return [
             ViewAction::make(),
+            LocationResource::posSettingsAction(),
             LocationResource::makeDefaultAction(),
             LocationResource::deleteAction(),
             LocationResource::restoreAction(),

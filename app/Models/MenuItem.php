@@ -33,6 +33,7 @@ class MenuItem extends Model
         'calories',
         'preparation_minutes',
         'sort_order',
+        'vat_rate',
     ];
 
     protected function casts(): array
@@ -45,6 +46,7 @@ class MenuItem extends Model
             'is_popular' => 'boolean',
             'calories' => 'integer',
             'preparation_minutes' => 'integer',
+            'vat_rate' => 'integer',
         ];
     }
 

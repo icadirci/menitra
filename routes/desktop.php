@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Desktop\CatalogController;
 use App\Http\Controllers\Desktop\PairDeviceController;
 use App\Http\Controllers\Desktop\SessionController;
 use App\Http\Middleware\AuthenticateDesktopDevice;
@@ -30,5 +31,10 @@ Route::domain(config('tenancy.central_domain'))
         Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class.':'.AuthenticateDesktopDevice::ANY_PLAN])->group(function (): void {
             Route::get('session', [SessionController::class, 'show'])->name('session.show');
             Route::delete('session', [SessionController::class, 'destroy'])->name('session.destroy');
+        });
+
+        // Routes below need desktop_pos in the live plan.
+        Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class])->group(function (): void {
+            Route::get('catalog', CatalogController::class)->name('catalog');
         });
     });

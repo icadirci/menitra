@@ -473,6 +473,10 @@ return [
         'categories' => [
             'plural' => 'Categories',
             'fields' => [
+                'kitchen_station' => 'Kitchen station',
+                'kitchen_station_help' => 'On the desktop till, kitchen tickets for these items go to this station.',
+                'vat_rate' => 'VAT rate',
+                'vat_rate_help' => 'Prices include VAT. Items can override it.',
                 'name' => 'Category name',
                 'description' => 'Description',
                 'is_visible' => 'Visible',
@@ -494,6 +498,9 @@ return [
                 'details' => 'Labels, allergens and extras',
             ],
             'fields' => [
+                'vat_rate' => 'VAT rate',
+                'vat_rate_help' => 'Leave empty to use the category’s VAT rate.',
+                'vat_rate_category' => 'Same as category',
                 'category' => 'Category',
                 'name' => 'Item name',
                 'description' => 'Description',
@@ -642,6 +649,9 @@ return [
             'usage' => 'Plan usage: :usage tables',
             'default_prefix' => 'Table',
             'fields' => [
+                'area' => 'Area',
+                'area_none' => 'No area',
+                'capacity' => 'Seats',
                 'name' => 'Table name',
                 'name_help' => 'E.g. "Table 12" or "Garden 3". Must be unique within the location.',
                 'sort_order' => 'Order',
@@ -682,6 +692,70 @@ return [
                 'start' => 'The first number must be between 0 and 9999.',
                 'count' => 'The number of tables must be between 1 and :max.',
                 'code_exists' => 'This table already has a QR code.',
+            ],
+        ],
+        'areas' => [
+            'title' => 'Areas',
+            'singular' => 'Area',
+            'plural' => 'Areas',
+            'empty' => 'No areas yet',
+            'empty_help' => 'Areas such as Hall, Garden or Terrace appear as tabs on the desktop till’s floor plan.',
+            'fields' => [
+                'name' => 'Area name',
+                'name_placeholder' => 'e.g. Garden',
+                'sort_order' => 'Order',
+                'tables' => 'Tables',
+            ],
+            'actions' => [
+                'create' => 'Add area',
+            ],
+            'confirm' => [
+                'delete' => 'The area is deleted; its tables are kept without an area.',
+            ],
+        ],
+        'pos_settings' => [
+            'action' => 'Till settings',
+            'title' => 'Desktop till settings',
+            'description' => 'Branch details used on receipts and bills in Menitra Desktop.',
+            'saved' => 'Till settings saved.',
+            'fields' => [
+                'pos_menu' => 'Menu for categories added on the desktop',
+                'pos_menu_help' => 'New categories created at the till are added to this menu. Only menus attached to this branch can be chosen.',
+                'pos_menu_none' => 'Not chosen (the till can’t add categories)',
+                'tax_office' => 'Tax office',
+                'tax_number' => 'Tax / ID number',
+                'receipt_footer' => 'Receipt footer',
+                'receipt_footer_placeholder' => 'Thank you, see you again!',
+                'service_charge' => 'Default service charge',
+                'service_charge_none' => 'None',
+            ],
+        ],
+        'pos_staff' => [
+            'navigation' => 'Till staff',
+            'title' => 'Till staff',
+            'subheading' => 'Employees who sign in to Menitra Desktop with a 4-digit PIN. They can’t use the web panel and don’t count as team members.',
+            'all_locations' => 'All branches',
+            'empty' => 'No till staff yet',
+            'empty_help' => 'Add managers, cashiers, waiters and kitchen staff; the desktop till picks them up on its next sync.',
+            'fields' => [
+                'name' => 'Full name',
+                'role' => 'Role',
+                'is_active' => 'Active',
+                'pin' => '4-digit PIN',
+                'pin_help' => 'Not shown again after saving.',
+                'pin_confirmation' => 'PIN (again)',
+            ],
+            'actions' => [
+                'create' => 'Add staff',
+                'change_pin' => 'Change PIN',
+            ],
+            'confirm' => [
+                'delete' => 'The staff member is deleted; past sales records are kept.',
+            ],
+            'notifications' => [
+                'created' => 'Staff member added.',
+                'saved' => 'Staff member saved.',
+                'pin_changed' => 'PIN changed.',
             ],
         ],
         'desktop' => [

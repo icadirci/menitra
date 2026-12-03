@@ -66,6 +66,18 @@ class TablesRelationManager extends RelationManager
                 ->helperText(__('panels.app.tables.fields.name_help'))
                 ->required()
                 ->maxLength(LocationTableService::MAX_NAME_LENGTH),
+            // Menitra Desktop floor plan: area and seats.
+            Select::make('location_area_id')
+                ->label(__('panels.app.tables.fields.area'))
+                ->options(fn (): array => $this->location()->areas()->pluck('name', 'id')->all())
+                ->placeholder(__('panels.app.tables.fields.area_none')),
+            TextInput::make('capacity')
+                ->label(__('panels.app.tables.fields.capacity'))
+                ->integer()
+                ->minValue(1)
+                ->maxValue(99)
+                ->default(4)
+                ->required(),
             TextInput::make('sort_order')
                 ->label(__('panels.app.tables.fields.sort_order'))
                 ->integer()
@@ -76,7 +88,7 @@ class TablesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('qrCode'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['qrCode', 'area']))
             ->defaultSort('sort_order')
             ->recordTitleAttribute('name')
             ->modelLabel(__('panels.app.tables.singular'))
@@ -88,6 +100,11 @@ class TablesRelationManager extends RelationManager
                 TextColumn::make('name')
                     ->label(__('panels.app.tables.fields.name'))
                     ->searchable(),
+                TextColumn::make('area.name')
+                    ->label(__('panels.app.tables.fields.area'))
+                    ->placeholder('—'),
+                TextColumn::make('capacity')
+                    ->label(__('panels.app.tables.fields.capacity')),
                 TextColumn::make('qrCode.code')
                     ->label(__('panels.app.tables.fields.code'))
                     ->placeholder(__('panels.app.tables.fields.code_missing'))

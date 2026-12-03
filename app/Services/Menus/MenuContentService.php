@@ -6,6 +6,7 @@ namespace App\Services\Menus;
 
 use App\Enums\Allergen;
 use App\Enums\DietaryLabel;
+use App\Enums\KitchenStation;
 use App\Enums\PlanFeature;
 use App\Exceptions\PlanLimitExceededException;
 use App\Models\ExtraGroup;
@@ -15,6 +16,7 @@ use App\Models\MenuItem;
 use App\Models\MenuItemVariant;
 use App\Services\Subscription\FeatureGate;
 use App\Services\Translations\TranslationWriter;
+use App\Support\VatRate;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +45,7 @@ final class MenuContentService
     ) {}
 
     /**
-     * @param  array<string, mixed>  $data  is_visible, image_path, translations
+     * @param  array<string, mixed>  $data  is_visible, kitchen_station, vat_rate, image_path, translations
      *
      * @throws ValidationException
      */
@@ -54,6 +56,7 @@ final class MenuContentService
                 'sort_order' => (int) $menu->categories()->max('sort_order') + 1,
             ]);
             $category->fill(Arr::only($data, self::CATEGORY_ATTRIBUTES));
+            $this->fillPosAttributes($category, $data);
 
             if (array_key_exists('image_path', $data)) {
                 $category->forceFill(['image_path' => $data['image_path']]);
@@ -64,6 +67,29 @@ final class MenuContentService
 
             return $category;
         });
+    }
+
+    /**
+     * Kitchen station and VAT rate of a category (Menitra Desktop), validated
+     * here so the panel and the desktop API share one rule. New categories
+     * get the default rate.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function fillPosAttributes(MenuCategory $category, array $data): void
+    {
+        if (array_key_exists('kitchen_station', $data)) {
+            $category->kitchen_station = KitchenStation::tryFrom((string) $data['kitchen_station'])
+                ?? throw ValidationException::withMessages(['kitchen_station' => __('validation.in', ['attribute' => 'kitchen_station'])]);
+        }
+
+        if (array_key_exists('vat_rate', $data)) {
+            $category->vat_rate = VatRate::validate($data['vat_rate']);
+        } elseif (! $category->exists) {
+            $category->vat_rate = VatRate::default();
+        }
     }
 
     public function deleteCategory(MenuCategory $category): void
@@ -95,6 +121,11 @@ final class MenuContentService
 
             $item->fill(Arr::only($data, self::ITEM_ATTRIBUTES));
             $item->menu_category_id = $category->getKey();
+
+            // null = the category's VAT rate (Menitra Desktop).
+            if (array_key_exists('vat_rate', $data)) {
+                $item->vat_rate = VatRate::validate($data['vat_rate'], nullable: true);
+            }
 
             if (array_key_exists('image_path', $data)) {
                 $item->forceFill(['image_path' => $data['image_path']]);

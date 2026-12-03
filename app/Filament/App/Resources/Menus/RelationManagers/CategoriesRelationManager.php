@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\Menus\RelationManagers;
 
+use App\Enums\KitchenStation;
 use App\Enums\MediaType;
 use App\Filament\App\Forms\TenantImageUpload;
 use App\Filament\App\Forms\TranslatableFields;
@@ -12,9 +13,11 @@ use App\Filament\App\Support\ServiceCall;
 use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Services\Menus\MenuContentService;
+use App\Support\VatRate;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -62,6 +65,21 @@ class CategoriesRelationManager extends RelationManager
             Toggle::make('is_visible')
                 ->label(__('panels.app.categories.fields.is_visible'))
                 ->default(true),
+            // Menitra Desktop: kitchen ticket station and default VAT of the items.
+            Select::make('kitchen_station')
+                ->label(__('panels.app.categories.fields.kitchen_station'))
+                ->helperText(__('panels.app.categories.fields.kitchen_station_help'))
+                ->options(KitchenStation::options())
+                ->default(KitchenStation::Hot->value)
+                ->selectablePlaceholder(false)
+                ->required(),
+            Select::make('vat_rate')
+                ->label(__('panels.app.categories.fields.vat_rate'))
+                ->helperText(__('panels.app.categories.fields.vat_rate_help'))
+                ->options(VatRate::options())
+                ->default(VatRate::default())
+                ->selectablePlaceholder(false)
+                ->required(),
             TenantImageUpload::make('image_path', MediaType::Category)
                 ->label(__('panels.app.categories.fields.image'))
                 ->columnSpanFull(),
@@ -97,6 +115,8 @@ class CategoriesRelationManager extends RelationManager
                     ->authorize(fn (): bool => $this->canChange())
                     ->fillForm(fn (MenuCategory $record): array => [
                         'is_visible' => $record->is_visible,
+                        'kitchen_station' => $record->kitchen_station?->value ?? KitchenStation::Hot->value,
+                        'vat_rate' => $record->vat_rate ?? VatRate::default(),
                         'image_path' => $record->image_path,
                         'translations' => TranslatableFields::fillFrom($record, self::TRANSLATED),
                     ])

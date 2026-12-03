@@ -10,8 +10,9 @@ Requested 2026-12-03. Menitra Desktop (`menitra-desktop`, Electron) is the point
 - [Plan feature](#plan-feature)
 - [Endpoints](#endpoints)
 - [Errors](#errors)
+- [Catalog](#catalog)
 - [Data model](#data-model)
-- [Planned: catalog, staff, sales](#planned-catalog-staff-sales)
+- [Planned: staff sessions, sales](#planned-staff-sessions-sales)
 - [Tests](#tests)
 
 ## Principles
@@ -100,6 +101,34 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 | 422 | `invalid_code` | Unusable pairing code |
 | 429 | — | Throttled |
 
+## Catalog
+
+`GET /catalog` (phase D3, needs `desktop_pos`) returns the device's branch in one JSON document, built by `DesktopCatalog` through the tenant scope in a fixed number of queries. Names are in the tenant's default language, money in kuruş, VAT in percent.
+
+```json
+{
+  "business": {"name": "Deniz Kafe", "currency": "TRY", "locale": "tr"},
+  "location": {"id": 12, "name": "Merkez", "address": "…", "phone": "…", "timezone": "Europe/Istanbul"},
+  "pos": {"tax_office": "Kadıköy", "tax_number": "…", "receipt_footer": "…", "service_charge_percent": 0,
+          "can_add_categories": true, "vat_rates": [1, 10, 20], "default_vat_rate": 10},
+  "areas": [{"id": 3, "name": "Salon", "sort_order": 0}],
+  "tables": [{"id": 41, "area_id": 3, "name": "1", "capacity": 4, "x": 40, "y": 60, "width": 120, "sort_order": 0}],
+  "staff": [{"id": "01J…", "name": "Ayşe", "role": "manager",
+             "pin": {"algorithm": "pbkdf2-sha256", "hash": "<64 hex>", "salt": "<32 hex>", "iterations": 100000}}],
+  "menus": [{"id": 5, "name": "Akşam", "active": true}],
+  "categories": [{"id": 9, "menu_id": 5, "name": "Izgaralar", "station": "grill", "vat_rate": 10, "visible": true, "sort_order": 0}],
+  "items": [{"id": "01J…", "category_id": 9, "name": "Adana", "price": 45000, "vat_rate": 10, "vat_rate_override": null,
+             "visible": true, "available": true, "sold_out": false, "sold_out_until": null, "sort_order": 0,
+             "variants": [{"id": "01J…", "name": "Porsiyon", "price": 45000, "default": true, "available": true}]}]
+}
+```
+
+- **Menus:** every menu attached to the branch (`active` is the pivot flag); hidden categories and items are included with `visible: false`, since the till may still sell them. Items of other branches' menus never appear.
+- **VAT:** categories carry a rate (default 10); an item may override it (`vat_rate_override`, null = category). `vat_rate` on the item is the effective rate. Allowed rates: `config/desktop.php` `vat_rates` (Turkish KDV 1 / 10 / 20; decided 2026-12-04, editable per category and item by the business).
+- **Staff:** active `pos_staff` of this branch plus those working at every branch. The PIN is PBKDF2-SHA256: password = the 4 digits, salt = the 32-character hex string taken as UTF-8 bytes, 32-byte output as hex. Devices verify offline with WebCrypto.
+- **`can_add_categories`:** true only when the branch's POS settings name a menu for categories created on the desktop (`pos_menu_id`, chosen in `/app`, decided 2026-12-04).
+- **Caching:** none on the server. `ETag` is the quoted SHA-256 of the response body; a matching `If-None-Match` answers `304` with no body. Devices poll every 30–60 seconds. The payload holds no timestamps of its own, so the ETag changes only when the data does.
+
 ## Data model
 
 | Table | Columns | Constraints |
@@ -109,14 +138,27 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 
 `DesktopDeviceRole`: `pos` (cash desk: everything), `waiter` (tables and orders), `kitchen` (kitchen display only). The role is chosen when the code is created and can be changed only by re-pairing; from D4 the server refuses management writes from non-`pos` devices.
 
-## Planned: catalog, staff, sales
+POS master data (phase D2, migration `2026_12_04_100000_create_pos_master_data`):
 
-Phases D2–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
+| Table | Columns | Constraints |
+|---|---|---|
+| `location_areas` 🔒 | `location_id`, `name` (≤ 64), `sort_order` | unique (`tenant_id`, `location_id`, `name`), (`tenant_id`, `location_id`, `id`), (`tenant_id`, `id`); composite FK to `locations` (cascade) |
+| `location_tables` (added) | `location_area_id` nullable, `capacity` (1–99, default 4), `pos_x`, `pos_y` (0–10000), `pos_width` (40–1000) | FK (`tenant_id`, `location_id`, `location_area_id`) → `location_areas` (same branch), `ON DELETE SET NULL (location_area_id)` |
+| `menu_categories` (added) | `kitchen_station` (`KitchenStation`: hot, cold, grill, bar; default hot), `vat_rate` (default 10) | checks |
+| `menu_items` (added) | `vat_rate` nullable (null = category) | check 0–100 |
+| `pos_staff` 🔒 | `public_id` ulid, `location_id` nullable (null = every branch), `name` (≤ 64), `role` (`PosStaffRole`: manager, cashier, waiter, kitchen), `pin_hash` char(64), `pin_salt` char(32), `pin_iterations`, `is_active`, `sort_order` | composite FK to `locations` (cascade); PIN fields hidden from serialization |
+| `location_pos_settings` 🔒 | `location_id` (unique per tenant), `pos_menu_id` nullable, `tax_office`, `tax_number` (encrypted, hidden), `receipt_footer` (≤ 200), `service_charge_percent` (0–25) | FK (`tenant_id`, `pos_menu_id`) → `menus`, `ON DELETE SET NULL (pos_menu_id)`; the menu must be attached to the branch (`LocationPosSettingsService`) |
+
+Written only through `LocationAreaService`, `LocationTableService`, `MenuContentService`, `PosStaffService` and `LocationPosSettingsService`; `/app` pages: branch edit (areas, tables, POS settings action), category and item forms (station, VAT), "POS personeli" (`ManagePosStaff`, `PosStaffPolicy`: owners everyone, managers only staff of their own branches; "every branch" staff are owner-only).
+
+## Planned: staff sessions, sales
+
+Phases D4–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
 
 - Money in kuruş everywhere in the API.
 - Sales are an **operation log** (`pos_operations`, client ULIDs, server sequence `seq`), applied in order and idempotently; derived state lives in `pos_checks`, `pos_check_lines`, `pos_payments`, `pos_kitchen_tickets`. Other devices pull `feed?after={seq}`.
 - Staff PINs are PBKDF2-SHA256 hashes with a per-staff salt, sent to paired devices so they can verify offline; a 4-digit PIN is weak by nature, so the hash never leaves authenticated devices and management writes additionally need a server-issued staff token.
-- Sales records are never deleted automatically.
+- Sales records are never deleted automatically and kept indefinitely for now; the customer phone is stored encrypted (decided 2026-12-04).
 
 ## Tests
 
@@ -125,3 +167,5 @@ Phases D2–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
 - Pairing: owner/manager create codes, branch staff can't, a manager can't for an unassigned branch, plan without `desktop_pos` can't; a code works once, expires, unknown/used/expired/suspended codes give the same error; the token is stored only as a hash.
 - Auth: missing/unknown/revoked token → 401; suspended tenant → 403 and no context; deleted branch → 403; lost feature → 403 except `any-plan` routes; a device only ever sees its own tenant; no session cookie is set; routes don't exist on tenant subdomains.
 - Page: access by role, pairing action shows the code, revoke action.
+- Master data (`PosMasterDataTest`): VAT and station validation, areas and layout (same-branch only), PIN hashing and confirmation, POS settings menu must be attached, staff page by role, cross-tenant refusals.
+- Catalog (`DesktopCatalogTest`): content, VAT and stations, floor plan, staff and settings, 304/ETag, tenant isolation, plan feature, query budget.

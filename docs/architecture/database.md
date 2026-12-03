@@ -136,7 +136,7 @@
 
 ### Desktop devices
 
-`desktop_devices` and `desktop_pairing_codes` (Menitra Desktop, 2026-12-03): see [desktop-api.md § Data model](desktop-api.md#data-model). POS tables (`location_areas`, `pos_staff`, `pos_checks`, …) follow in phases D2 and D5 of [../desktop-plan.md](../desktop-plan.md).
+`desktop_devices` and `desktop_pairing_codes` (Menitra Desktop, 2026-12-03): see [desktop-api.md § Data model](desktop-api.md#data-model). POS master data (phase D2: `location_areas`, `pos_staff`, `location_pos_settings`, and the added columns on `location_tables`, `menu_categories`, `menu_items`): see [desktop-api.md § Data model](desktop-api.md#data-model). Sales tables (`pos_checks`, …) follow in phase D5 of [../desktop-plan.md](../desktop-plan.md).
 
 ### Subscriptions
 

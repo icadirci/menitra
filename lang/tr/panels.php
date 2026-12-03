@@ -473,6 +473,10 @@ return [
         'categories' => [
             'plural' => 'Kategoriler',
             'fields' => [
+                'kitchen_station' => 'Mutfak istasyonu',
+                'kitchen_station_help' => 'Masaüstü kasada bu kategorideki ürünlerin mutfak fişleri bu istasyona düşer.',
+                'vat_rate' => 'KDV oranı',
+                'vat_rate_help' => 'Fiyatlar KDV dahildir. Ürünlerde ayrıca değiştirilebilir.',
                 'name' => 'Kategori adı',
                 'description' => 'Açıklama',
                 'is_visible' => 'Görünür',
@@ -494,6 +498,9 @@ return [
                 'details' => 'Etiketler, alerjenler ve ekstralar',
             ],
             'fields' => [
+                'vat_rate' => 'KDV oranı',
+                'vat_rate_help' => 'Boş bırakılırsa kategorinin KDV oranı kullanılır.',
+                'vat_rate_category' => 'Kategori ile aynı',
                 'category' => 'Kategori',
                 'name' => 'Ürün adı',
                 'description' => 'Açıklama',
@@ -642,6 +649,9 @@ return [
             'usage' => 'Paket kullanımı: :usage masa',
             'default_prefix' => 'Masa',
             'fields' => [
+                'area' => 'Alan',
+                'area_none' => 'Alansız',
+                'capacity' => 'Kişi sayısı',
                 'name' => 'Masa adı',
                 'name_help' => 'Örn. "Masa 12" veya "Bahçe 3". Şube içinde benzersiz olmalı.',
                 'sort_order' => 'Sıra',
@@ -682,6 +692,70 @@ return [
                 'start' => 'Başlangıç numarası 0 ile 9999 arasında olmalı.',
                 'count' => 'Masa sayısı 1 ile :max arasında olmalı.',
                 'code_exists' => 'Bu masanın zaten bir QR kodu var.',
+            ],
+        ],
+        'areas' => [
+            'title' => 'Alanlar',
+            'singular' => 'Alan',
+            'plural' => 'Alanlar',
+            'empty' => 'Henüz alan yok',
+            'empty_help' => 'Salon, Bahçe, Teras gibi alanlar masaüstü kasanın masa planında sekme olarak görünür.',
+            'fields' => [
+                'name' => 'Alan adı',
+                'name_placeholder' => 'Örn. Bahçe',
+                'sort_order' => 'Sıra',
+                'tables' => 'Masa',
+            ],
+            'actions' => [
+                'create' => 'Alan ekle',
+            ],
+            'confirm' => [
+                'delete' => 'Alan silinir; masaları silinmez, alansız kalır.',
+            ],
+        ],
+        'pos_settings' => [
+            'action' => 'Kasa ayarları',
+            'title' => 'Masaüstü kasa ayarları',
+            'description' => 'Menitra Desktop’ta fişlerde ve hesapta kullanılan şube bilgileri.',
+            'saved' => 'Kasa ayarları kaydedildi.',
+            'fields' => [
+                'pos_menu' => 'Masaüstünden eklenen kategorilerin menüsü',
+                'pos_menu_help' => 'Kasadan yeni kategori eklendiğinde bu menüye eklenir. Yalnızca bu şubeye bağlı menüler seçilebilir.',
+                'pos_menu_none' => 'Seçilmedi (kasadan kategori eklenemez)',
+                'tax_office' => 'Vergi dairesi',
+                'tax_number' => 'Vergi / TC kimlik no',
+                'receipt_footer' => 'Fiş alt yazısı',
+                'receipt_footer_placeholder' => 'Afiyet olsun, yine bekleriz!',
+                'service_charge' => 'Varsayılan servis bedeli',
+                'service_charge_none' => 'Yok',
+            ],
+        ],
+        'pos_staff' => [
+            'navigation' => 'Kasa personeli',
+            'title' => 'Kasa personeli',
+            'subheading' => 'Menitra Desktop’a 4 haneli PIN ile giren çalışanlar. Web paneline erişemezler ve ekip üye sayısına dahil değildir.',
+            'all_locations' => 'Tüm şubeler',
+            'empty' => 'Henüz kasa personeli yok',
+            'empty_help' => 'Yönetici, kasiyer, garson ve mutfak çalışanlarını ekleyin; masaüstü kasa bir sonraki eşitlemede alır.',
+            'fields' => [
+                'name' => 'Ad soyad',
+                'role' => 'Görevi',
+                'is_active' => 'Aktif',
+                'pin' => '4 haneli PIN',
+                'pin_help' => 'Kaydedildikten sonra gösterilmez.',
+                'pin_confirmation' => 'PIN (tekrar)',
+            ],
+            'actions' => [
+                'create' => 'Personel ekle',
+                'change_pin' => 'PIN değiştir',
+            ],
+            'confirm' => [
+                'delete' => 'Personel silinir; geçmiş satış kayıtları korunur.',
+            ],
+            'notifications' => [
+                'created' => 'Personel eklendi.',
+                'saved' => 'Personel kaydedildi.',
+                'pin_changed' => 'PIN değiştirildi.',
             ],
         ],
         'desktop' => [

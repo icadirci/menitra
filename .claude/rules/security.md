@@ -94,6 +94,8 @@
 - Pairing codes and device tokens are random (code 40 bits + 10-minute expiry + single use + `throttle:desktop-pair`; token ≥ 32 bytes), shown once and stored only as hashes. Unusable codes all give the same `invalid_code` error.
 - Only owners and the branch's managers create codes and revoke devices (`LocationPolicy::manageDesktopDevices`, in `canAccess()`, per action and for the submitted branch). `desktop_pos` is enforced in `DesktopPairingService` on creating and redeeming a code and in `AuthenticateDesktopDevice` on every route not marked `any-plan`.
 - Desktop staff (`pos_staff`, from phase D2) never reach `/app`; their PIN hashes go only to authenticated devices of their tenant. Management writes from the desktop use the same services and policies' rules as `/app`.
+- POS staff are managed only through `PosStaffService` and `PosStaffPolicy` (owners everyone; managers only staff of their own branches, never "every branch" staff); the submitted branch is re-checked. PINs are stored only as PBKDF2 hashes (`PosPin`), entered twice and never shown again; `pin_hash`, `pin_salt` and `location_pos_settings.tax_number` (encrypted) are hidden from serialization.
+- The catalog is built only from the device's own tenant and branch through the tenant scope; its ETag is a payload hash (no shared cache keys).
 - Secrets never appear in URL paths; the `Authorization` header stays out of Sentry's header allow-list.
 
 ## Public forms
