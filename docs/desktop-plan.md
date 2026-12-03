@@ -52,8 +52,8 @@ Oturum kuralları (launch-plan ile aynı):
 |---|---|---|---|
 | M0 | CLAUDE.md, mimari notları | — | ✅ 2026-12-03 |
 | M1 | API istemcisi (ana süreç, şifreli token), eşleştirme ekranı | D1 | 🟡 kod 2026-12-03 (typecheck) |
-| M2 | Katalog eşitleme, sunucu kimlikleri, kuruş, çevrimdışı önbellek | D3 | ⬜ |
-| M3 | PIN doğrulama (PBKDF2), personel oturumu | D2, D4 | ⬜ |
+| M2 | Katalog eşitleme, sunucu kimlikleri, kuruş, çevrimdışı önbellek, çevrimdışı PIN doğrulama | D3 | 🟡 kod 2026-12-04 (typecheck + build) |
+| M3 | Personel oturumu (yönetim yazmaları için token; PIN doğrulama M2'de yapıldı) | D4 | ⬜ |
 | M4 | Yönetim düzenlemeleri API'ye | D4 | ⬜ |
 | M5 | Satış işlem kuyruğu (outbox) | D5 | ⬜ |
 | M6 | Çoklu cihaz canlı akış | D6 | ⬜ |
