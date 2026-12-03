@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware([])->group(base_path('routes/menu.php'));
             // Payment provider callback and webhook: no session or CSRF (see the file).
             Route::middleware([])->group(base_path('routes/billing.php'));
+            // Menitra Desktop API: bearer device tokens, no session or CSRF (see the file).
+            Route::middleware([])->group(base_path('routes/desktop.php'));
             // Every host, no session; environment-aware (replaces public/robots.txt).
             Route::get('robots.txt', RobotsController::class)->name('robots');
         },
@@ -62,6 +64,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Expected state, not an error: every scan of an offline menu threw
         // into the log. It is still rendered below.
         $exceptions->dontReport(MenuUnavailableException::class);
+
+        // The desktop API answers JSON for every error (unknown routes and
+        // methods under its prefix included).
+        $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/desktop/*') || $request->expectsJson());
 
         // Tenant hosts serve only GET menu routes: any other method is a 404
         // there (not 405), so central-only endpoints stay invisible.

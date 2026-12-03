@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Pages;
+
+use App\Enums\DesktopDeviceRole;
+use App\Enums\PlanFeature;
+use App\Enums\TenantRole;
+use App\Filament\App\Navigation\AppNavigationGroup;
+use App\Filament\App\Support\PanelContext;
+use App\Filament\App\Support\ServiceCall;
+use App\Models\DesktopDevice;
+use App\Models\Location;
+use App\Services\Desktop\DesktopDeviceService;
+use App\Services\Desktop\DesktopPairingService;
+use App\Services\Subscription\FeatureGate;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use UnitEnum;
+
+/**
+ * Menitra Desktop devices (docs/architecture/desktop-api.md): create a
+ * one-time pairing code for a branch, see paired devices, revoke them.
+ *
+ * Owners for every branch, managers for their assigned branches
+ * (LocationPolicy::manageDesktopDevices, checked in canAccess(), per action
+ * and again for the submitted branch); branch staff can't open the page.
+ * Writes go through DesktopPairingService / DesktopDeviceService, which also
+ * enforce the desktop_pos plan feature.
+ */
+class ManageDesktopDevices extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    protected static string|UnitEnum|null $navigationGroup = AppNavigationGroup::Locations;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
+
+    protected static ?int $navigationSort = 40;
+
+    protected static ?string $slug = 'desktop-devices';
+
+    /** @var Collection<int, Location>|null */
+    private ?Collection $locations = null;
+
+    public static function canAccess(): bool
+    {
+        $membership = PanelContext::membership();
+
+        return $membership !== null
+            && in_array($membership->role, [TenantRole::Owner, TenantRole::Manager], true)
+            && $membership->accessibleLocations()->exists();
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('panels.app.desktop.navigation');
+    }
+
+    public function getTitle(): string
+    {
+        return __('panels.app.desktop.title');
+    }
+
+    public function getSubheading(): ?string
+    {
+        return $this->planAllows()
+            ? __('panels.app.desktop.subheading')
+            : __('panels.app.desktop.not_in_plan');
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([EmbeddedTable::make()]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('pair')
+                ->label(__('panels.app.desktop.actions.pair'))
+                ->icon(Heroicon::OutlinedLink)
+                ->disabled(fn (): bool => ! $this->planAllows())
+                ->authorize(fn (): bool => $this->locations()->isNotEmpty())
+                ->modalHeading(__('panels.app.desktop.actions.pair'))
+                ->modalDescription(__('panels.app.desktop.actions.pair_help'))
+                ->modalSubmitActionLabel(__('panels.app.desktop.actions.pair_submit'))
+                ->modalWidth('md')
+                ->schema([
+                    Select::make('location_id')
+                        ->label(__('panels.app.locations.singular'))
+                        ->options(fn (): array => $this->locations()->mapWithKeys(fn (Location $location): array => [$location->getKey() => $location->translate()?->name ?? $location->slug])->all())
+                        ->default(fn (): ?int => $this->locations()->first()?->getKey())
+                        ->selectablePlaceholder(false)
+                        ->required(),
+                    Select::make('role')
+                        ->label(__('panels.app.desktop.fields.role'))
+                        ->options(DesktopDeviceRole::options())
+                        ->default(DesktopDeviceRole::Pos->value)
+                        ->selectablePlaceholder(false)
+                        ->required(),
+                    TextInput::make('name')
+                        ->label(__('panels.app.desktop.fields.name'))
+                        ->placeholder(__('panels.app.desktop.fields.name_placeholder'))
+                        ->maxLength(DesktopPairingService::MAX_NAME_LENGTH)
+                        ->required(),
+                ])
+                ->action(function (array $data): void {
+                    // The submitted branch comes from the client: re-resolved
+                    // among the branches this member may manage.
+                    $location = $this->locations()->firstWhere('id', (int) ($data['location_id'] ?? 0)) ?? abort(403);
+                    $role = DesktopDeviceRole::tryFrom((string) ($data['role'] ?? '')) ?? abort(422);
+
+                    $code = ServiceCall::run(
+                        fn (): string => app(DesktopPairingService::class)->createCode($location, $role, $data['name'] ?? null, PanelContext::membership()),
+                        statePath: null,
+                    );
+
+                    Notification::make()
+                        ->success()
+                        ->title(__('panels.app.desktop.notifications.code', ['code' => $code]))
+                        ->body(__('panels.app.desktop.notifications.code_help', ['minutes' => (int) config('desktop.pairing_code_ttl')]))
+                        ->persistent()
+                        ->send();
+                }),
+        ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => DesktopDevice::query()
+                ->with(['location.translations'])
+                ->whereIn('location_id', $this->locations()->modelKeys())
+                ->orderByRaw('revoked_at IS NOT NULL')
+                ->orderByDesc('last_seen_at'))
+            ->emptyStateHeading(__('panels.app.desktop.empty'))
+            ->emptyStateDescription(__('panels.app.desktop.empty_help'))
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('panels.app.desktop.fields.name'))
+                    ->description(fn (DesktopDevice $record): string => $record->location?->translate()?->name ?? ''),
+                TextColumn::make('role')
+                    ->label(__('panels.app.desktop.fields.role'))
+                    ->state(fn (DesktopDevice $record): string => $record->role->label())
+                    ->badge(),
+                TextColumn::make('last_seen_at')
+                    ->label(__('panels.app.desktop.fields.last_seen'))
+                    ->since()
+                    ->placeholder('—'),
+                TextColumn::make('app_version')
+                    ->label(__('panels.app.desktop.fields.version'))
+                    ->placeholder('—'),
+                TextColumn::make('status')
+                    ->label(__('panels.app.desktop.fields.status'))
+                    ->state(fn (DesktopDevice $record): string => $record->isRevoked() ? __('panels.app.desktop.revoked') : __('panels.app.desktop.active'))
+                    ->color(fn (DesktopDevice $record): string => $record->isRevoked() ? 'gray' : 'success')
+                    ->badge(),
+            ])
+            ->recordActions([
+                Action::make('revoke')
+                    ->label(__('panels.app.desktop.actions.revoke'))
+                    ->icon(Heroicon::OutlinedNoSymbol)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('panels.app.desktop.actions.revoke_help'))
+                    ->visible(fn (DesktopDevice $record): bool => ! $record->isRevoked())
+                    ->authorize(fn (DesktopDevice $record): bool => PanelContext::user()?->can('manageDesktopDevices', $record->location) ?? false)
+                    ->action(function (DesktopDevice $record): void {
+                        app(DesktopDeviceService::class)->revoke($record);
+
+                        Notification::make()->success()->title(__('panels.app.desktop.notifications.revoked'))->send();
+                    }),
+            ]);
+    }
+
+    private function planAllows(): bool
+    {
+        return app(FeatureGate::class)->allows(PanelContext::tenant(), PlanFeature::DesktopPos);
+    }
+
+    /**
+     * Branches whose devices this member may manage.
+     *
+     * @return Collection<int, Location>
+     */
+    private function locations(): Collection
+    {
+        $user = PanelContext::user();
+
+        return $this->locations ??= (PanelContext::membership()?->accessibleLocations()
+            ->with('translations')
+            ->orderBy('sort_order')
+            ->get() ?? new Collection)
+            ->filter(fn (Location $location): bool => $user?->can('manageDesktopDevices', $location) ?? false)
+            ->values();
+    }
+}

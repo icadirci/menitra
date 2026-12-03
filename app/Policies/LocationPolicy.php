@@ -68,6 +68,15 @@ class LocationPolicy
     }
 
     /**
+     * Menitra Desktop devices of a branch (pairing codes, revoking): owners,
+     * and managers of the branch, like update(). Branch staff can't.
+     */
+    public function manageDesktopDevices(User $user, Location $location): bool
+    {
+        return $this->update($user, $location);
+    }
+
+    /**
      * Choosing the default branch is tenant-wide: owners only.
      */
     public function setDefault(User $user, Location $location): bool

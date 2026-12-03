@@ -22,11 +22,12 @@ enum PlanFeature: string
     case RemoveBranding = 'remove_branding';
     case QrAnalytics = 'qr_analytics';
     case WaiterCall = 'waiter_call';
+    case DesktopPos = 'desktop_pos';
 
     public function isBoolean(): bool
     {
         return match ($this) {
-            self::PremiumThemes, self::CustomDomain, self::RemoveBranding, self::QrAnalytics, self::WaiterCall => true,
+            self::PremiumThemes, self::CustomDomain, self::RemoveBranding, self::QrAnalytics, self::WaiterCall, self::DesktopPos => true,
             default => false,
         };
     }
@@ -40,11 +41,14 @@ enum PlanFeature: string
      * Waiter calls are being built step by step (2026-11-18): the seeded
      * plans already carry the feature, but it is advertised and editable in
      * /admin only once guests can actually call.
+     *
+     * Menitra Desktop (2026-12-03, docs/desktop-plan.md) likewise: seeded and
+     * enforced, advertised once the desktop app is released (phase D8).
      */
     public function isAvailable(): bool
     {
         return match ($this) {
-            self::CustomDomain, self::QrAnalytics, self::WaiterCall => false,
+            self::CustomDomain, self::QrAnalytics, self::WaiterCall, self::DesktopPos => false,
             default => true,
         };
     }

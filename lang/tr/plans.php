@@ -17,6 +17,7 @@ return [
         'remove_branding' => 'Menitra markasını gizleme',
         'qr_analytics' => 'QR tarama analitiği',
         'waiter_call' => 'Garson çağırma',
+        'desktop_pos' => 'Masaüstü kasa (POS)',
     ],
 
     'allowance' => [

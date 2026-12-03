@@ -134,6 +134,10 @@
 | `qr_codes` 🔒 | `code` (10-character random Crockford base32), `location_id`, `menu_id` nullable (deep link), `location_table_id` nullable (table code; null = branch code), `label`, `table_label` nullable (unused legacy column, superseded by `location_table_id`), `is_active`, `last_scanned_at` nullable (set by `RecordQrCodeScan`, at most hourly) | unique `code` (global); unique `location_table_id` (one code per table) |
 | `qr_scans` | **Not created in v1.** Added with analytics, fed by the `QrCodeScanned` event | |
 
+### Desktop devices
+
+`desktop_devices` and `desktop_pairing_codes` (Menitra Desktop, 2026-12-03): see [desktop-api.md § Data model](desktop-api.md#data-model). POS tables (`location_areas`, `pos_staff`, `pos_checks`, …) follow in phases D2 and D5 of [../desktop-plan.md](../desktop-plan.md).
+
 ### Subscriptions
 
 | Table | Columns | Constraints / indexes |

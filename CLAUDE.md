@@ -16,6 +16,7 @@ This file holds the binding rules. The approved architecture (v0.2) is documente
 | Redis caching and invalidation | [caching.md](docs/architecture/caching.md) |
 | Plans, subscription lifecycle, grace period | [subscriptions.md](docs/architecture/subscriptions.md) |
 | QR stand shop (products, cart, orders, delivery) | [shop.md](docs/architecture/shop.md) |
+| Desktop POS API (device pairing, catalog, staff, sales sync) | [desktop-api.md](docs/architecture/desktop-api.md) — phases in [docs/desktop-plan.md](docs/desktop-plan.md) |
 | Filament panels, roles, panel authorization | [overview.md § Admin and business panels](docs/architecture/overview.md#admin-and-business-panels) |
 
 Area-specific rules live in [.claude/rules/](.claude/rules/) (backend, frontend, database, security).
@@ -32,10 +33,12 @@ Area-specific rules live in [.claude/rules/](.claude/rules/) (backend, frontend,
 
 **QR stand shop (requested 2026-11-25, built):** super admins manage products, shipping and the shop switch in `/admin`; owners order QR stands printed with their codes at registration and in `/app` (cart, delivery address, separate iyzico payment); super admins fulfil the orders. See [shop.md](docs/architecture/shop.md).
 
+**Desktop POS (requested 2026-12-03, built phase by phase per [docs/desktop-plan.md](docs/desktop-plan.md)):** the JSON API under `/api/desktop/v1` (central domain, no `web` group) and the `/app` pages that Menitra Desktop (`../menitra-desktop`, Electron) needs: device pairing with one-time codes and hashed device tokens (no Sanctum), the `desktop_pos` plan feature (Profesyonel + Çoklu Şube), branch catalog download, POS staff with PINs (`pos_staff`, separate from web team members, not counted in `max_members`), two-way menu/table editing through the existing services, and offline-first sales sync (operation log, idempotent upload, polling feed). It is used by staff at the till; guests still never order or pay from the menu. See [desktop-api.md](docs/architecture/desktop-api.md).
+
 **Out of scope — do not build unless explicitly requested:**
 - CRUD modules (Filament resources) in `/admin` beyond the ones listed here. Exists: the admin panel infrastructure, its initial dashboard, and the **marketing site content resources** requested on 2026-11-15 — plans (prices, limits, translations; super admins only), marketing FAQ and testimonials (any platform role), and the **site settings page** (platform contact details: email, phone/WhatsApp, address, support hours, social links; super admins only). Tenant/user management and impersonation are in scope for launch (above).
 - Automatic recurring charges (iyzico Subscription API or stored cards), mid-period downgrades, refunds from the app and e-Arşiv invoice integration. **Built (2026-11-18):** manual period payments through iyzico Checkout Form (owner pays each period in `/app`, immediate prorated upgrades during a paid period, optional "pay now" at registration, receipts, reminder mails, webhook + reconciliation) — see [subscriptions.md § Payments](docs/architecture/subscriptions.md#payments). **Built (2026-11-26):** payment methods switchable in `/admin` (card via iyzico, bank transfer/havale-EFT with the platform's IBAN and instructions; the owner reports the transfer, a super admin approves or rejects it) — see [subscriptions.md § Payment methods and bank transfers](docs/architecture/subscriptions.md#payment-methods-and-bank-transfers).
-- Online ordering, payment from the menu, table reservations (keep the design extensible for them).
+- Online ordering by guests, payment from the menu, table reservations (keep the design extensible for them). Staff-side orders and payments recorded by Menitra Desktop are in scope (above).
 - Custom domains (table and resolver slot are reserved; implementation is a later phase).
 
 ## 2. Technology Stack

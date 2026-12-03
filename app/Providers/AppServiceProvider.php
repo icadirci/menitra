@@ -82,6 +82,16 @@ class AppServiceProvider extends ServiceProvider
         // Payment provider callback / webhook (routes/billing.php).
         RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(60)->by('billing|'.$request->ip()));
 
+        // Menitra Desktop API (routes/desktop.php, docs/architecture/desktop-api.md):
+        // pairing per IP; authenticated routes per device token (hashed, never
+        // the raw token) with a looser per-IP ceiling, since a branch's devices
+        // share one address and invented tokens must not escape the limit.
+        RateLimiter::for('desktop-pair', fn (Request $request) => Limit::perMinute((int) config('desktop.pair_rate_limit'))->by('desktop-pair|'.$request->ip()));
+        RateLimiter::for('desktop', fn (Request $request) => [
+            Limit::perMinute((int) config('desktop.rate_limit'))->by('desktop|'.hash('sha256', (string) $request->bearerToken())),
+            Limit::perMinute(3 * (int) config('desktop.rate_limit'))->by('desktop-ip|'.$request->ip()),
+        ]);
+
         RateLimiter::for('contact', function (Request $request) {
             $back = fn () => redirect()
                 ->to(MarketingUrl::to('contact', fragment: 'contact-form'))

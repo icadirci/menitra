@@ -88,6 +88,14 @@
 - The registration form's `stands[...]` is visitor input: unknown products and invalid quantities are ignored, and the cart belongs to the tenant of the new user's own membership.
 - Product images are stored only through `PlatformMedia` (`platform/shop/`); tracking links must be `https://`.
 
+## Menitra Desktop API (docs/architecture/desktop-api.md)
+- `/api/desktop/v1/*` is central-domain only, without the `web` group (no session, cookies, CSRF), JSON only and `no-store`. Never add session middleware there.
+- Devices authenticate only with a bearer token looked up by SHA-256 hash (`DesktopDeviceResolver`, documented scope bypass); the tenant and branch come from the stored device row, never from request input. `TenantContext` is set only after the tenant is confirmed active; the branch is re-read through the tenant scope.
+- Pairing codes and device tokens are random (code 40 bits + 10-minute expiry + single use + `throttle:desktop-pair`; token ≥ 32 bytes), shown once and stored only as hashes. Unusable codes all give the same `invalid_code` error.
+- Only owners and the branch's managers create codes and revoke devices (`LocationPolicy::manageDesktopDevices`, in `canAccess()`, per action and for the submitted branch). `desktop_pos` is enforced in `DesktopPairingService` on creating and redeeming a code and in `AuthenticateDesktopDevice` on every route not marked `any-plan`.
+- Desktop staff (`pos_staff`, from phase D2) never reach `/app`; their PIN hashes go only to authenticated devices of their tenant. Management writes from the desktop use the same services and policies' rules as `/app`.
+- Secrets never appear in URL paths; the `Authorization` header stays out of Sentry's header allow-list.
+
 ## Public forms
 - The contact form validates through `ContactRequest`, is rate limited per IP (`throttle:contact`) and has a honeypot; a filled honeypot answers like a success and sends nothing.
 - Contact messages are only mailed (queued), never stored. The mail renders visitor input escaped (HTML view + plain text, no Markdown) and uses it only as Reply-To, never as From; names with line breaks are rejected.
