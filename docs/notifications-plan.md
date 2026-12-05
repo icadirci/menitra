@@ -23,7 +23,7 @@ Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/no
 | Faz | Konu | Bağımlı | Durum |
 |---|---|---|---|
 | N1 | Misafir tarafı: imzalı masa token'ı, çağrı uç noktası, menüde "Garson çağır" / "Hesap" butonları, `waiter_calls` | — | ✅ 2026-12-05 |
-| N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere Filament bildirimi + ses, 90/2 gün temizlik | N1 | ⬜ |
+| N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere açılır bildirim + ses, 90/2 gün temizlik | N1 | ✅ 2026-12-05 |
 | N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ⬜ |
 | N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, tepsi rozeti; PIN girişinde personel oturumu | N2 | ⬜ |
 | N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | ⬜ |
@@ -51,6 +51,14 @@ Notlar (2026-12-05):
 - `GET /api/desktop/v1/notifications?after=` (cihaz token'ı + varsa `X-Staff-Token`); `kitchen` cihazlar 403.
 - `/app` "Çağrılar" sayfası (şubeye göre kapsamlı, `->poll('5s')`); sahip ve şube yöneticisine Filament database notification (`notifications` tablosu, `databaseNotificationsPolling('5s')`); render hook ile ses + tarayıcı bildirimi (kullanıcı bir kez "Bildirimleri aç"a basar).
 - Zamanlanmış temizlik: `waiter_calls` 90 gün, `staff_notifications` 2 gün.
+
+Notlar (N2, 2026-12-05):
+- `/app`'te Filament'in veritabanı bildirimleri yerine her sayfada çalışan `WaiterCallAlerts` bileşeni kullanıldı. Ek bir `notifications` tablosu yok, kullanıcıya özel bir şey saklanmıyor. Sahip ve yönetici her yeni çağrıda bildirim kutusu ve ses alır; sekme arka plandayken tarayıcı bildirimi gelir ("Tarayıcı bildirimlerini aç" butonu).
+- Cihaz uç noktası `X-Staff-Token` istemez. Kimin oturum açtığı cihazın açık personel oturumlarından okunur. Son 10 saniyenin kayıtları geç commit'ler için tekrar gönderilir, cihaz bildiği id'leri atar.
+- Masanın garsonu henüz bilinmiyor (D5 yok), bu yüzden tüm çağrılar şubenin tüm garsonlarına gidiyor. Hedefli gönderim kodu ve testleri hazır.
+- `notifications:prune` her gece 04:30'da çalışır (90 gün çağrı, 2 gün bildirim).
+- `PlanFeature::WaiterCall::isAvailable()` artık `true`: fiyat sayfasında ve `/admin`'de görünür.
+- Testler: `tests/Feature/Notifications/StaffNotificationsTest.php` (7), `tests/Feature/Panels/WaiterCallsPageTest.php` (6), geçti.
 
 ## Faz N3: FCM
 

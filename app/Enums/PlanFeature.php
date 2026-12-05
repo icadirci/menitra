@@ -48,7 +48,7 @@ enum PlanFeature: string
     public function isAvailable(): bool
     {
         return match ($this) {
-            self::CustomDomain, self::QrAnalytics, self::WaiterCall, self::DesktopPos => false,
+            self::CustomDomain, self::QrAnalytics, self::DesktopPos => false,
             default => true,
         };
     }

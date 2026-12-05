@@ -8,6 +8,7 @@ use App\Filament\App\Navigation\AppNavigationGroup;
 use App\Filament\App\Pages\Dashboard;
 use App\Filament\Shared\Auth\EditProfile;
 use App\Filament\Shared\Auth\MultiFactor;
+use App\Filament\Shared\InitialsAvatarProvider;
 use App\Http\Middleware\EnforceImpersonation;
 use App\Http\Middleware\LogoutDeactivatedUsers;
 use App\Http\Middleware\ResolveTenantFromMembership;
@@ -16,7 +17,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use App\Filament\Shared\InitialsAvatarProvider;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -78,6 +78,8 @@ class AppPanelProvider extends PanelProvider
             ->navigationGroups(AppNavigationGroup::class)
             // "Viewing as X / leave" band while a super admin impersonates.
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.app.impersonation-banner')->render())
+            // Pop-up, sound and browser notification for new waiter calls (owners, managers).
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('filament.app.waiter-call-alerts-hook')->render())
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
             ->pages([

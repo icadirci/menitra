@@ -6,6 +6,7 @@ use App\Http\Controllers\Desktop\AreaController;
 use App\Http\Controllers\Desktop\CatalogController;
 use App\Http\Controllers\Desktop\CategoryController;
 use App\Http\Controllers\Desktop\ItemController;
+use App\Http\Controllers\Desktop\NotificationController;
 use App\Http\Controllers\Desktop\PairDeviceController;
 use App\Http\Controllers\Desktop\PosSettingsController;
 use App\Http\Controllers\Desktop\SessionController;
@@ -44,6 +45,7 @@ Route::domain(config('tenancy.central_domain'))
         // Routes below need desktop_pos in the live plan.
         Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class])->group(function (): void {
             Route::get('catalog', CatalogController::class)->name('catalog');
+            Route::get('notifications', NotificationController::class)->name('notifications');
 
             Route::post('staff-sessions', [StaffSessionController::class, 'store'])->name('staff-sessions.store');
             Route::delete('staff-sessions', [StaffSessionController::class, 'destroy'])->name('staff-sessions.destroy');

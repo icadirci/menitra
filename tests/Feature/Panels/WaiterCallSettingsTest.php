@@ -188,9 +188,10 @@ class WaiterCallSettingsTest extends TestCase
         $this->assertFalse($other->refresh()->waiter_calls_enabled);
     }
 
-    public function test_the_feature_is_not_advertised_or_editable_until_guests_can_call(): void
+    public function test_the_feature_is_advertised_and_editable_since_guests_can_call(): void
     {
+        // Available since notifications phase N2 (guests call, staff see the calls).
         $this->assertTrue(PlanFeature::WaiterCall->isBoolean());
-        $this->assertFalse(PlanFeature::WaiterCall->isAvailable());
+        $this->assertTrue(PlanFeature::WaiterCall->isAvailable());
     }
 }

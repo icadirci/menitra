@@ -730,6 +730,24 @@ return [
                 'service_charge_none' => 'Yok',
             ],
         ],
+        'waiter_calls' => [
+            'navigation' => 'Garson çağrıları',
+            'title' => 'Garson çağrıları',
+            'subheading' => 'Masa QR menülerinden gelen çağrılar. Liste kendiliğinden yenilenir.',
+            'inactive' => 'Garson çağırma şu an kapalı. "Tema ve görünüm" sayfasından açabilirsiniz.',
+            'enable_alerts' => 'Tarayıcı bildirimlerini aç',
+            'empty' => 'Henüz çağrı yok',
+            'empty_help' => 'Misafirler masa QR menüsünden garson çağırdığında veya hesap istediğinde burada görünür.',
+            'fields' => [
+                'time' => 'Zaman',
+                'table' => 'Masa',
+                'reason' => 'İstek',
+            ],
+            'alert' => [
+                'waiter' => ':table garson çağırıyor',
+                'bill' => ':table hesap istiyor',
+            ],
+        ],
         'pos_staff' => [
             'navigation' => 'Kasa personeli',
             'title' => 'Kasa personeli',

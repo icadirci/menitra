@@ -77,6 +77,7 @@ Desktop → Authorization: Bearer mdt_…  → AuthenticateDesktopDevice
 | POST, PATCH, DELETE, PUT | `/staff`, `/staff/{public_id}`, `/staff/{public_id}/pin` | till + manager | D4 | Staff of the branch |
 | PATCH | `/pos-settings` | till + manager | D4 | Receipt details, service charge |
 | POST | `/api/desktop/v1/operations` | device | D5 | Upload sales operations (idempotent) |
+| GET | `/api/desktop/v1/notifications?after=` | device (not kitchen) | N2 | Staff notifications (waiter calls, bill requests): [notifications.md](notifications.md#delivery) |
 | GET | `/api/desktop/v1/feed?after=` | device | D6 | Applied operations since a sequence number |
 
 ### `POST /pair`

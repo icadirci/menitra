@@ -730,6 +730,24 @@ return [
                 'service_charge_none' => 'None',
             ],
         ],
+        'waiter_calls' => [
+            'navigation' => 'Waiter calls',
+            'title' => 'Waiter calls',
+            'subheading' => 'Calls from table QR menus. The list refreshes by itself.',
+            'inactive' => 'Waiter calls are switched off. Turn them on on the "Theme & appearance" page.',
+            'enable_alerts' => 'Enable browser notifications',
+            'empty' => 'No calls yet',
+            'empty_help' => 'Calls and bill requests from table QR menus appear here.',
+            'fields' => [
+                'time' => 'Time',
+                'table' => 'Table',
+                'reason' => 'Request',
+            ],
+            'alert' => [
+                'waiter' => ':table is calling a waiter',
+                'bill' => ':table is asking for the bill',
+            ],
+        ],
         'pos_staff' => [
             'navigation' => 'Till staff',
             'title' => 'Till staff',

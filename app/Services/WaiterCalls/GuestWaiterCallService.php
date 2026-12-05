@@ -11,10 +11,12 @@ use App\Models\QrCode;
 use App\Models\Tenant;
 use App\Models\WaiterCall;
 use App\Services\Menu\MenuCacheKeys;
+use App\Services\Notifications\StaffNotificationService;
 use App\Tenancy\ResolvedTenant;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -30,6 +32,7 @@ final class GuestWaiterCallService
         private readonly TenantContext $context,
         private readonly WaiterCallService $waiterCalls,
         private readonly TableToken $tokens,
+        private readonly StaffNotificationService $notifications,
     ) {}
 
     /**
@@ -43,7 +46,8 @@ final class GuestWaiterCallService
     }
 
     /**
-     * Records a call. A repeat for the same table and reason inside the
+     * Records a call and notifies the staff (devices poll staff_notifications;
+     * /app reads waiter_calls). A repeat for the same table and reason inside the
      * repeat window is answered the same way but not recorded again.
      *
      * @throws InvalidTableTokenException token invalid or expired, or its table gone
@@ -77,11 +81,15 @@ final class GuestWaiterCallService
                 return;
             }
 
-            WaiterCall::query()->create([
-                'location_id' => $qr->location_id,
-                'location_table_id' => $qr->location_table_id,
-                'reason' => $reason,
-            ]);
+            DB::transaction(function () use ($qr, $reason): void {
+                $call = WaiterCall::query()->create([
+                    'location_id' => $qr->location_id,
+                    'location_table_id' => $qr->location_table_id,
+                    'reason' => $reason,
+                ]);
+
+                $this->notifications->notifyWaiterCall($call);
+            });
         });
     }
 

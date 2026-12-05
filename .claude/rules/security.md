@@ -103,6 +103,8 @@
 - `POST /waiter-calls` on public menu hosts stays without the `web` group (no session, cookies or CSRF) and answers JSON only, `no-store`, throttled per IP (`throttle:waiter-call`).
 - The table comes only from the signed table token (`TableToken`: HMAC with an `APP_KEY`-derived key, constant-time comparison, expiry); the tenant only from the URL. The token's code is looked up through the tenant scope, so a token never works on another business. Tokens are issued only for active table codes while `WaiterCallService::isActive()`, and only in the redirect's URL fragment, never in cached HTML.
 - Guest calls carry no personal data; nothing about the table or business is echoed back beyond `sent`.
+- `GET /api/desktop/v1/notifications` returns only the device's own branch, only to `waiter`/`pos` devices, and only notifications for everybody, for staff with a live session on that device, or for managers when one is signed in there. Notifications are written only by `StaffNotificationService`.
+- In `/app` every member sees only the calls of their accessible branches; pop-ups (`WaiterCallAlerts`) are for owners and managers, with the last seen id `#[Locked]`.
 
 ## Public forms
 - The contact form validates through `ContactRequest`, is rate limited per IP (`throttle:contact`) and has a honeypot; a filled honeypot answers like a success and sends nothing.

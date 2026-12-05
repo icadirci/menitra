@@ -29,6 +29,7 @@ class TenantScopeBypassTest extends TestCase
         'app/Services/Billing/PaymentTokenResolver.php' => 'the provider checkout token identifies the tenant',
         'app/Console/Commands/ReconcilePayments.php' => 'TenantAgnostic command',
         'app/Console/Commands/SendBillingReminders.php' => 'TenantAgnostic command',
+        'app/Console/Commands/PruneStaffNotifications.php' => 'TenantAgnostic command: deletes by age only',
         'app/Services/Desktop/DesktopPairingCodeResolver.php' => 'the desktop pairing code identifies the tenant',
         'app/Services/Desktop/DesktopDeviceResolver.php' => 'the desktop device token identifies the tenant',
     ];

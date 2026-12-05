@@ -18,3 +18,6 @@ Schedule::command('billing:send-reminders')->dailyAt('09:00')->timezone('Europe/
 
 // Failed jobs, disk usage, backup age → mail to the platform team (config/ops.php).
 Schedule::command('ops:health-check')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
+// Retention of waiter calls (90 days) and staff notifications (2 days), docs/architecture/notifications.md.
+Schedule::command('notifications:prune')->dailyAt('04:30')->timezone('Europe/Istanbul')->withoutOverlapping()->onOneServer();
