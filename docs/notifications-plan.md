@@ -24,7 +24,7 @@ Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/no
 |---|---|---|---|
 | N1 | Misafir tarafı: imzalı masa token'ı, çağrı uç noktası, menüde "Garson çağır" / "Hesap" butonları, `waiter_calls` | — | ✅ 2026-12-05 |
 | N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere açılır bildirim + ses, 90/2 gün temizlik | N1 | ✅ 2026-12-05 |
-| N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ⬜ |
+| N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ✅ 2026-12-05 (Firebase'e karşı gerçek gönderim denenmedi) |
 | N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, tepsi rozeti; PIN girişinde personel oturumu | N2 | ⬜ |
 | N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | ⬜ |
 | N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ⬜ |
@@ -66,6 +66,13 @@ Notlar (N2, 2026-12-05):
 - Servis hesabı JSON'u `.env`'deki yoldan okunur (repoya girmez); RS256 JWT `openssl_sign`, erişim token'ı Redis'te 50 dk; `UNREGISTERED` yanıtında token silinir. Kimlik bilgisi yoksa push atlanır, polling çalışmaya devam eder.
 - Testler `Http::fake()` ile; push gövdesinde yalnızca masa adı ve tür.
 - **Kullanıcıdan gerekenler:** Firebase projesi, servis hesabı anahtarı, Android `google-services.json`, iOS için APNs anahtarı (Apple Developer hesabı).
+
+Notlar (N3, 2026-12-05):
+- Gönderim gerçek Firebase'e karşı denenmedi. Testler sahte Google yanıtlarıyla çalışıyor ve JWT imzası açık anahtarla doğrulanıyor. Gerçek deneme için `.env`'e `FIREBASE_PROJECT_ID` ve `FIREBASE_CREDENTIALS` (servis hesabı JSON yolu, repo dışında) eklenir, kuyruk yeniden başlatılır (`docker compose restart queue`).
+- Bir push token'ı tüm sistemde tek bir cihaza ait. Telefon yeniden kurulup başka işletmeye eşlenirse token eski kayıttan silinir.
+- Token yalnızca kesin yanıtlarda silinir (404/`UNREGISTERED`/`SENDER_ID_MISMATCH`). `INVALID_ARGUMENT` bozuk mesajda da döndüğü için token'a dokunulmaz.
+- İş yeniden denenmez: bildirim kısa ömürlü ve cihazlar ayrıca sorguluyor.
+- Testler: `tests/Feature/Notifications/StaffPushTest.php` (9), geçti.
 
 ## Faz N4–N6
 

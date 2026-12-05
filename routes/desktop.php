@@ -9,6 +9,7 @@ use App\Http\Controllers\Desktop\ItemController;
 use App\Http\Controllers\Desktop\NotificationController;
 use App\Http\Controllers\Desktop\PairDeviceController;
 use App\Http\Controllers\Desktop\PosSettingsController;
+use App\Http\Controllers\Desktop\PushTokenController;
 use App\Http\Controllers\Desktop\SessionController;
 use App\Http\Controllers\Desktop\StaffController;
 use App\Http\Controllers\Desktop\StaffSessionController;
@@ -46,6 +47,8 @@ Route::domain(config('tenancy.central_domain'))
         Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class])->group(function (): void {
             Route::get('catalog', CatalogController::class)->name('catalog');
             Route::get('notifications', NotificationController::class)->name('notifications');
+            Route::put('push-token', [PushTokenController::class, 'update'])->name('push-token.update');
+            Route::delete('push-token', [PushTokenController::class, 'destroy'])->name('push-token.destroy');
 
             Route::post('staff-sessions', [StaffSessionController::class, 'store'])->name('staff-sessions.store');
             Route::delete('staff-sessions', [StaffSessionController::class, 'destroy'])->name('staff-sessions.destroy');

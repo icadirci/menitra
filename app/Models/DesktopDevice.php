@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A paired Menitra Desktop device of one branch
@@ -33,6 +34,7 @@ class DesktopDevice extends Model
     /** @var list<string> */
     protected $hidden = [
         'token_hash',
+        'push_token',
     ];
 
     protected function casts(): array
@@ -41,6 +43,7 @@ class DesktopDevice extends Model
             'role' => DesktopDeviceRole::class,
             'last_seen_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
+            'push_token_updated_at' => 'immutable_datetime',
         ];
     }
 
@@ -60,6 +63,11 @@ class DesktopDevice extends Model
     public function pairedBy(): BelongsTo
     {
         return $this->belongsTo(TenantMembership::class, 'paired_by_membership_id');
+    }
+
+    public function staffSessions(): HasMany
+    {
+        return $this->hasMany(PosStaffSession::class);
     }
 
     public function isRevoked(): bool

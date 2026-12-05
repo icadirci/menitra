@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 // Menitra Desktop API (docs/architecture/desktop-api.md).
 return [
+    // Push notifications to phones (SendStaffPush); title = table name.
+    'push' => [
+        'waiter_call' => 'Garson çağırıyor',
+        'bill_request' => 'Hesap istiyor',
+        'order_ready' => 'Siparişi hazır',
+        'no_table' => 'Masa',
+    ],
+
     'roles' => [
         'pos' => 'Kasa',
         'waiter' => 'Garson bilgisayarı',

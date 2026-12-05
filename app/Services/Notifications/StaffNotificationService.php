@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Notifications;
 
+use App\Enums\DesktopDeviceRole;
 use App\Enums\PosStaffRole;
 use App\Enums\StaffNotificationType;
+use App\Jobs\SendStaffPush;
 use App\Models\DesktopDevice;
 use App\Models\PosStaffSession;
 use App\Models\StaffNotification;
@@ -49,7 +51,35 @@ final class StaffNotificationService
             'expires_at' => now()->addMinutes($type->lifetimeMinutes()),
         ])->save();
 
+        SendStaffPush::dispatch((int) $notification->getKey())->afterCommit();
+
         return $notification;
+    }
+
+    /**
+     * Devices with a push token that should get a push for this notification:
+     * the same recipients as forDevice(), seen from the notification.
+     *
+     * @return Collection<int, DesktopDevice>
+     */
+    public function pushTargets(StaffNotification $notification): Collection
+    {
+        $live = fn (Builder $query) => $query->whereNull('revoked_at')->where('expires_at', '>', now());
+
+        return DesktopDevice::query()
+            ->whereNull('revoked_at')
+            ->whereNotNull('push_token')
+            ->where('location_id', $notification->location_id)
+            ->whereIn('role', [DesktopDeviceRole::Waiter, DesktopDeviceRole::Pos])
+            ->when($notification->pos_staff_id !== null, fn (Builder $query) => $query->whereHas('staffSessions', fn (Builder $sessions) => $live($sessions)
+                ->where(function (Builder $who) use ($notification): void {
+                    $who->where('pos_staff_id', $notification->pos_staff_id);
+
+                    if ($notification->notify_managers) {
+                        $who->orWhereHas('staff', fn (Builder $staff) => $staff->where('role', PosStaffRole::Manager));
+                    }
+                })))
+            ->get();
     }
 
     /**

@@ -43,6 +43,14 @@ return [
         'base_url' => env('IYZICO_BASE_URL', 'https://sandbox-api.iyzipay.com'),
     ],
 
+    // Push notifications to paired phones (docs/architecture/notifications.md, FCM HTTP v1).
+    // credentials: absolute path to the Firebase service account JSON, outside the repository.
+    // Without both, push is skipped and devices still poll.
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+    ],
+
     // Google Ads tag on the marketing site only (App\Support\GoogleTag). Empty = no tag.
     // id: "AW-…" from Google Ads; signup_conversion: "AW-…/label" of the sign-up conversion.
     'google_ads' => [
