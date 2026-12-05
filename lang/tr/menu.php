@@ -155,4 +155,20 @@ return [
         'close' => 'Kapat',
     ],
 
+    // Waiter calls from table QR menus (components/menu/waiter-call, menu.js waiterCall).
+    'waiter_call' => [
+        'open' => 'Garson',
+        'title' => 'Masanıza servis',
+        'intro' => 'Seçiminiz masanızdaki garsona iletilir.',
+        'call' => 'Garson çağır',
+        'bill' => 'Hesabı iste',
+        'close' => 'Kapat',
+        'sent_waiter' => 'Garsona haber verildi.',
+        'sent_bill' => 'Hesap isteğiniz garsona iletildi.',
+        'expired' => 'Bağlantının süresi doldu. Masadaki QR kodu yeniden okutun.',
+        'throttled' => 'Çok sık denediniz, biraz sonra tekrar deneyin.',
+        'failed' => 'Gönderilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        'reasons' => ['waiter' => 'Garson çağırıyor', 'bill' => 'Hesap istiyor'],
+    ],
+
 ];

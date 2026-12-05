@@ -66,9 +66,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // into the log. It is still rendered below.
         $exceptions->dontReport(MenuUnavailableException::class);
 
-        // The desktop API answers JSON for every error (unknown routes and
+        // The desktop API and guest waiter calls answer JSON for every error (unknown routes and
         // methods under its prefix included).
-        $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/desktop/*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/desktop/*') || $request->routeIs('menu.path.waiter-calls', 'menu.subdomain.waiter-calls') || $request->expectsJson());
 
         // Plan limits hit from the desktop API (e.g. max_tables): a JSON refusal, not a 500.
         $exceptions->render(fn (PlanLimitExceededException $exception, Request $request) => $request->is('api/desktop/*')

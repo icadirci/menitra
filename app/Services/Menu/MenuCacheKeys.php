@@ -58,4 +58,12 @@ final class MenuCacheKeys
     {
         return self::PREFIX."tenant:{$tenantId}:locations:{$locale}:v{$tenantVersion}:s".self::SNAPSHOT_SCHEMA;
     }
+
+    /**
+     * Marker of a recent guest call for a table and reason (GuestWaiterCallService).
+     */
+    public static function waiterCallRepeat(int $tenantId, int $tableId, string $reason): string
+    {
+        return self::PREFIX."tenant:{$tenantId}:waiter-call:{$tableId}:{$reason}";
+    }
 }

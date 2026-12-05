@@ -541,4 +541,132 @@ Alpine.data('menuItem', (item = null) => ({
     },
 }));
 
+/**
+ * "Waiter" button of table QR menus (components/menu/waiter-call,
+ * docs/architecture/notifications.md). A table QR scan redirects with a signed
+ * table token in the fragment (#t={code}.{expires}.{signature}); it is moved
+ * to localStorage (one per business, until it expires) and removed from the
+ * address bar, so the button stays while the guest browses the branch's
+ * menus. Without a token the button never shows. Calls go to the business's
+ * POST /waiter-calls: /m/{slug}/waiter-calls on the path form, /waiter-calls
+ * on its own host.
+ */
+const TABLE_HASH = /^#t=([0-9A-Za-z]{10}\.[0-9]{10}\.[0-9A-Za-z_-]{22})$/;
+
+const tenantRoot = () => window.location.pathname.match(/^\/m\/[a-z0-9-]+/)?.[0] || '';
+
+const tokenExpiry = (token) => Number(token.split('.')[1]) * 1000;
+
+Alpine.data('waiterCall', (text = {}) => ({
+    token: null,
+    show: false,
+    busy: false,
+    message: null,
+    timer: null,
+    url: '',
+    key: '',
+
+    init() {
+        const root = tenantRoot();
+        this.url = `${root}/waiter-calls`;
+        this.key = `menitra:table:${root || '/'}`;
+
+        const match = window.location.hash.match(TABLE_HASH);
+
+        if (match) {
+            this.store(match[1]);
+            history.replaceState(history.state, '', window.location.pathname + window.location.search);
+        }
+
+        try {
+            const saved = window.localStorage.getItem(this.key);
+
+            if (saved && TABLE_HASH.test(`#t=${saved}`) && tokenExpiry(saved) > Date.now()) {
+                this.token = saved;
+            } else if (saved) {
+                window.localStorage.removeItem(this.key);
+            }
+        } catch {
+            this.token = match ? match[1] : null;
+        }
+    },
+
+    store(token) {
+        this.token = token;
+
+        try {
+            window.localStorage.setItem(this.key, token);
+        } catch {
+            // Private mode: the button still works on this page view.
+        }
+    },
+
+    forget() {
+        this.token = null;
+        this.show = false;
+
+        try {
+            window.localStorage.removeItem(this.key);
+        } catch {
+            // Nothing stored.
+        }
+    },
+
+    openPanel() {
+        this.show = true;
+        this.$nextTick(() => this.$refs.panel?.focus());
+    },
+
+    closePanel() {
+        this.show = false;
+    },
+
+    say(message) {
+        window.clearTimeout(this.timer);
+        this.message = message;
+        this.timer = window.setTimeout(() => (this.message = null), 4000);
+    },
+
+    async send(reason) {
+        if (this.busy || this.token === null) {
+            return;
+        }
+
+        if (tokenExpiry(this.token) <= Date.now()) {
+            this.forget();
+            this.say(text.expired);
+
+            return;
+        }
+
+        this.busy = true;
+
+        try {
+            const response = await fetch(this.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                credentials: 'omit',
+                body: JSON.stringify({ token: this.token, reason }),
+            });
+
+            if (response.status === 202) {
+                this.show = false;
+                this.say(reason === 'bill' ? text.sent_bill : text.sent_waiter);
+            } else if (response.status === 422 || response.status === 404) {
+                // Token expired, table removed, or calls switched off.
+                this.forget();
+                this.say(text.expired);
+            } else if (response.status === 429) {
+                this.say(text.throttled);
+            } else {
+                this.say(text.failed);
+            }
+        } catch {
+            this.say(text.failed);
+        } finally {
+            this.busy = false;
+        }
+    },
+}));
+
 startAlpine();

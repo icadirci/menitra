@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\LocationMenu;
 use App\Models\Menu;
 use App\Models\QrCode;
+use App\Services\WaiterCalls\GuestWaiterCallService;
 use App\Tenancy\ResolvedTenantFactory;
 use Illuminate\Support\Facades\Cache;
 
@@ -18,13 +19,17 @@ use Illuminate\Support\Facades\Cache;
  *
  * Unknown code → 404. Inactive code or offline tenant → unavailable page
  * without revealing the tenant. A deep-linked menu that is no longer
- * attached (or published) falls back to the location page.
+ * attached (or published) falls back to the location page. A table code
+ * adds a signed table token in the URL fragment (#t=…) while guests may call
+ * a waiter (docs/architecture/notifications.md); the fragment never reaches
+ * the server, so menu pages stay cacheable.
  */
 final class QrCodeResolver
 {
     public function __construct(
         private readonly ResolvedTenantFactory $tenants,
         private readonly MenuUrlGenerator $urls,
+        private readonly GuestWaiterCallService $waiterCalls,
     ) {}
 
     /**
@@ -45,6 +50,7 @@ final class QrCodeResolver
                 'tenant_id' => (int) $qr->tenant_id,
                 'location_id' => (int) $qr->location_id,
                 'menu_id' => $qr->menu_id === null ? null : (int) $qr->menu_id,
+                'table_id' => $qr->location_table_id === null ? null : (int) $qr->location_table_id,
                 'is_active' => $qr->is_active,
             ];
         });
@@ -80,6 +86,11 @@ final class QrCodeResolver
             if ($menu !== null) {
                 $url = $this->urls->menu($tenant->slug, $location->slug, $menu->slug);
             }
+        }
+
+        if (($data['table_id'] ?? null) !== null) {
+            $token = $this->waiterCalls->tokenFor($tenant, $code);
+            $url .= $token === null ? '' : '#t='.$token;
         }
 
         return ['url' => $url, 'tenant_id' => $tenant->id, 'qr_code_id' => $data['id']];

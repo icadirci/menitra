@@ -79,6 +79,10 @@ class AppServiceProvider extends ServiceProvider
         // (unknown slugs are not cached, so each probe costs a query).
         RateLimiter::for('menu', fn (Request $request) => Limit::perMinute((int) config('tenancy.menu_rate_limit'))->by('menu|'.$request->ip()));
 
+        // Guest waiter calls from table QR menus (docs/architecture/notifications.md).
+        // Repeats per table are also absorbed by GuestWaiterCallService.
+        RateLimiter::for('waiter-call', fn (Request $request) => Limit::perMinute((int) config('waiter_calls.rate_limit'))->by('waiter-call|'.$request->ip()));
+
         // Payment provider callback / webhook (routes/billing.php).
         RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(60)->by('billing|'.$request->ip()));
 

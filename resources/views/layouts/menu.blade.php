@@ -23,6 +23,8 @@
     <div class="menu-root" data-theme="{{ $theme->key() }}" style="{{ $theme->cssVariables() }}">
         @yield('content')
 
+        <x-menu.waiter-call />
+
         @if ($theme->demo !== null)
             <x-menu.demo-panel :demo="$theme->demo" />
         @endif

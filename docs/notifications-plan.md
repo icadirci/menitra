@@ -1,0 +1,64 @@
+# Personel bildirimleri planı (garson çağrısı, sipariş hazır)
+
+Hazırlanma: 2026-12-05. Misafir garson çağırdığında veya hesap istediğinde, ya da mutfakta sipariş hazır olduğunda personele masaüstü, mobil ve web'de bildirim gider. Teknik ayrıntılar: [architecture/notifications.md](architecture/notifications.md). Misafir tarafı: [architecture/menu-system.md § Waiter calls](architecture/menu-system.md#waiter-calls).
+
+Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/notifications-plan.md` dosyasındaki **Faz N*n***'yi uygula"), testler Docker'da, commit yok, faz bitince durum tablosu güncellenir.
+
+## Kullanıcının verdiği kararlar (2026-12-05)
+
+- **Polling** kullanılır, WebSocket/Reverb yok.
+- **Telefona push bildirimi Firebase (FCM) ile.** Garson telefonu sürekli elinde tutmaz. Mobilde `firebase_core` + `firebase_messaging` paketleri onaylandı. Sunucuda Composer paketi yok, FCM HTTP v1'e Laravel `Http` ile gönderilir.
+- **Garson çağrısı:** masayla ilgilenen bir garson varsa **sadece ona** gider, yoksa şubedeki tüm garsonlara. Çağrı **yöneticilere de** gider (ek kontrol katmanı).
+- **"Üzerime al" adımı yok.** Bildirimler bir süre sonra kendiliğinden düşer.
+
+## Netleştirilen yorumlar (itiraz edilmezse geçerli)
+
+- "Yönetici": şubenin `manager` rolündeki POS personeli (cihazlarında) **ve** web'de şubeye erişen sahip ile `manager` üyeler (`/app`'te bildirim).
+- "Masayla ilgilenen garson": masanın açık adisyonunun garsonu (D5'ten sonra). D5 bitene kadar sunucu adisyonları bilmediği için çağrılar şubedeki tüm garsonlara gider.
+- Hedef garsonun hiçbir cihazda açık oturumu yoksa çağrı şubedeki tüm garsonlara gider (çağrı kaybolmasın).
+- Hesap isteği (`bill_request`) garson çağrısıyla aynı kurala uyar. "Sipariş hazır" yöneticilere gitmez.
+
+## Durum
+
+| Faz | Konu | Bağımlı | Durum |
+|---|---|---|---|
+| N1 | Misafir tarafı: imzalı masa token'ı, çağrı uç noktası, menüde "Garson çağır" / "Hesap" butonları, `waiter_calls` | — | ✅ 2026-12-05 |
+| N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere Filament bildirimi + ses, 90/2 gün temizlik | N1 | ⬜ |
+| N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ⬜ |
+| N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, tepsi rozeti; PIN girişinde personel oturumu | N2 | ⬜ |
+| N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | ⬜ |
+| N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ⬜ |
+
+Önerilen sıra: N1 → N2 → N3 → N4 → N5, N6 D5'ten sonra. `PlanFeature::WaiterCall::isAvailable()` N2 bitince açılır.
+
+## Faz N1: Misafir tarafı
+
+- `/q/{code}` masa koduysa yönlendirme URL fragment'ına kısa ömürlü (ör. 4 saat), imzalı bir masa token'ı ekler (`#t=...`). Fragment sunucuya gitmez, önbelleği bozmaz.
+- `POST /m/{slug}/waiter-calls` (veya alt alan karşılığı): `{token, reason}`; durumsuz, oturum yok, IP + masa başına throttle; token imzası, süresi ve masanın şubesi doğrulanır; `WaiterCallService::isActive()` değilse 404.
+- Temalar: `menu.js` (Alpine) token fragment'ta varsa butonları gösterir; menü HTML'i önbellekte aynı kalır.
+- `waiter_calls` tablosu, aynı masa+neden için 60 sn tekrar engeli.
+
+Notlar (2026-12-05):
+- Uç nokta her iki URL biçiminde de işletmenin köküne göre: `/m/{slug}/waiter-calls` ve `{slug}.menitra.com/waiter-calls`. Yol `menu.js` tarafından sayfa adresinden çıkarılır.
+- Buton tek bileşen (`components/menu/waiter-call`) olarak `layouts/menu`'de. Sekiz temada hem şube hem menü sayfasında görünür, temalara dokunulmadı.
+- Tekrar engeli: aynı masa ve neden için 60 sn içinde gelen çağrı "gönderildi" yanıtı alır ama kaydedilmez. IP başına dakikada 10 çağrı.
+- `PlanFeature::WaiterCall::isAvailable()` hâlâ `false`. Çağrıları gören ekran olmadığı için N2'de açılacak.
+- Testler: `tests/Feature/PublicMenu/WaiterCallTest.php` (11 test, geçti). Paketin geri kalanında bu değişiklikten bağımsız, önceden var olan hatalar var: `DesktopApiAuthTest::session()` erişim düzeyi tüm paketi durduruyor; ayrıca `CreatePlatformUserCommandTest`, `BillingSenderTest`, `ShowcaseImageSeederTest`, `ShowcaseDemoTest`, `DefaultAvatarTest` başarısız.
+
+## Faz N2: Bildirim akışı ve web
+
+- `staff_notifications` + `StaffNotificationType` enum; `StaffNotificationService::notify()` alıcıları mimari dokümandaki kurala göre çözer, commit sonrası push işini kuyruğa atar.
+- `GET /api/desktop/v1/notifications?after=` (cihaz token'ı + varsa `X-Staff-Token`); `kitchen` cihazlar 403.
+- `/app` "Çağrılar" sayfası (şubeye göre kapsamlı, `->poll('5s')`); sahip ve şube yöneticisine Filament database notification (`notifications` tablosu, `databaseNotificationsPolling('5s')`); render hook ile ses + tarayıcı bildirimi (kullanıcı bir kez "Bildirimleri aç"a basar).
+- Zamanlanmış temizlik: `waiter_calls` 90 gün, `staff_notifications` 2 gün.
+
+## Faz N3: FCM
+
+- `desktop_devices.push_token`, `push_platform`, `push_token_updated_at`; eşleşme kaldırılınca ve iptalde silinir.
+- Servis hesabı JSON'u `.env`'deki yoldan okunur (repoya girmez); RS256 JWT `openssl_sign`, erişim token'ı Redis'te 50 dk; `UNREGISTERED` yanıtında token silinir. Kimlik bilgisi yoksa push atlanır, polling çalışmaya devam eder.
+- Testler `Http::fake()` ile; push gövdesinde yalnızca masa adı ve tür.
+- **Kullanıcıdan gerekenler:** Firebase projesi, servis hesabı anahtarı, Android `google-services.json`, iOS için APNs anahtarı (Apple Developer hesabı).
+
+## Faz N4–N6
+
+Masaüstü ve mobil ayrıntıları kendi CLAUDE.md dosyalarındaki faz tablolarına işlenir. N6, D5'in `pos_checks` ve mutfak fişi "hazır" işlemine bağlıdır.

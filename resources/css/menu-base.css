@@ -706,6 +706,111 @@ span.menu-flip-rtl {
     cursor: pointer;
 }
 
+/* ---------------------------------------------------------------------------
+ * Waiter call (components/menu/waiter-call): a floating button above the dock
+ * and a bottom panel, shown only with a table token. Colours only from the
+ * --menu-* pairs the contrast check covers.
+ * ------------------------------------------------------------------------- */
+.menu-call__open {
+    position: fixed;
+    inset-inline-end: 16px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--menu-primary, #1c1917);
+    color: var(--menu-surface, #ffffff);
+    font: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.45);
+}
+
+.menu-call__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgb(0 0 0 / 0.4);
+}
+
+.menu-call__panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 56;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    background: var(--menu-surface, #ffffff);
+    color: var(--menu-text, #1c1917);
+    outline: none;
+    box-shadow: 0 -12px 40px -16px rgb(0 0 0 / 0.5);
+}
+
+.menu-call__title {
+    margin: 0;
+    font-family: var(--menu-font-heading, inherit);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.menu-call__intro {
+    margin: 6px 0 18px;
+    color: var(--menu-muted, #57534e);
+    font-size: 14px;
+}
+
+.menu-call__actions {
+    display: grid;
+    gap: 10px;
+}
+
+.menu-call__action,
+.menu-call__close {
+    min-height: 52px;
+    border-radius: 14px;
+    font: inherit;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.menu-call__action {
+    border: 1px solid color-mix(in srgb, var(--menu-text, #1c1917) 18%, transparent);
+    background: var(--menu-surface, #ffffff);
+    color: var(--menu-text, #1c1917);
+}
+
+.menu-call__action--primary {
+    border-color: transparent;
+    background: var(--menu-primary, #1c1917);
+    color: var(--menu-surface, #ffffff);
+}
+
+.menu-call__action:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.menu-call__close {
+    width: 100%;
+    margin-top: 10px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--menu-muted, #57534e);
+    font-weight: 600;
+    font-size: 14px;
+}
+
 /* Quantity stepper */
 .menu-qty {
     display: inline-flex;

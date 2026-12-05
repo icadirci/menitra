@@ -1,0 +1,65 @@
+# Staff notifications
+
+Requested 2026-12-05. Tells staff, without them watching a screen, that a guest called a waiter or asked for the bill, and that an order is ready in the kitchen. Phases in [../notifications-plan.md](../notifications-plan.md). Guest side of waiter calls: [menu-system.md § Waiter calls](menu-system.md#waiter-calls). Devices and staff sessions: [desktop-api.md](desktop-api.md).
+
+## Decisions (user, 2026-12-05)
+
+- **Polling, no WebSockets.** Desktop, mobile (foreground) and `/app` poll every few seconds. No Reverb.
+- **Push to phones through Firebase Cloud Messaging** (Android and iOS), because the waiter does not hold the phone all the time. Approved: Flutter packages `firebase_core` and `firebase_messaging`. The server sends through the FCM HTTP v1 API with Laravel's `Http` client and an in-house RS256 JWT (`openssl_sign`), **no Composer package**.
+- **Waiter call recipients:** if a waiter is looking after the table, **only that waiter**; otherwise every waiter of the branch. **Managers always get waiter calls too** (extra control layer).
+- **No claim/acknowledge step.** Someone in the room will see it; notifications simply expire.
+
+## Events and recipients
+
+| Type | Created when | Waiters | Managers |
+|---|---|---|---|
+| `waiter_call` | A guest taps "Garson çağır" on a table QR menu | The table's waiter, else all waiters of the branch | Yes |
+| `bill_request` | A guest taps "Hesap" | Same as `waiter_call` | Yes |
+| `order_ready` | The kitchen marks a ticket ready (sales operation, phase D5) | The check's waiter, else all waiters of the branch | No |
+
+- **The table's waiter** is the `pos_staff` member who currently owns the open check of that table (`pos_checks.waiter_pos_staff_id`, set on `check.open` and changed by "take over"; phase D5). Until D5 exists the server knows no checks, so every call goes to all waiters of the branch.
+- **Waiters** are active `pos_staff` with role `waiter` working at the branch (or at every branch). Cashiers get them too only when they are the check's waiter.
+- **Managers** are (a) `pos_staff` with role `manager` at the branch, on their devices, and (b) web members of the tenant who reach the branch in `/app`: the owner and `manager` members assigned to it. `branch_staff` web members see the calls screen but get no pop-up.
+- **Fallback:** if the chosen waiter has no live staff session on any device (see below), the notification goes to all waiters of the branch, so a call is never lost.
+
+## Who is on which device
+
+A notification is addressed to staff, delivered to devices. A device receives a staff member's notifications while that staff member has a **live staff session on it** (`pos_staff_sessions`: not revoked, not expired, 8 hours). Desktop and mobile therefore open a staff session (`POST /staff-sessions`) on every PIN sign-in while online, not only for management writes, and close it on sign-out. The local PIN lock after 5 minutes in the background does **not** end the session: the phone in the pocket keeps receiving pushes.
+
+Broadcast notifications (all waiters of the branch) go to every `waiter` and `pos` device of the branch that has a live session of a waiter, plus managers as above. `kitchen` devices never receive notifications.
+
+## Guest side (phase N1, built 2026-12-05)
+
+- **Table token** (`TableToken`): `{code}.{expires}.{signature}`, HMAC-SHA256 (first 128 bits, base64url) with a key derived from `APP_KEY`, valid 4 hours (`config/waiter_calls.php`). Stateless, nothing stored. `QrCodeResolver` appends `#t={token}` to the redirect of a **table code** only while `WaiterCallService::isActive()` (switch on and `waiter_call` in the live plan; checked by `GuestWaiterCallService::tokenFor()` in the tenant's context). The fragment never reaches the server, so menu pages stay identical for every guest and publicly cacheable.
+- **Button** (`components/menu/waiter-call`, in `layouts/menu`, so every theme and both page kinds): `menu.js` `waiterCall` moves the token from the fragment to `localStorage` (`menitra:table:{tenant root}`, until it expires) and removes it from the address bar; without a valid token the button never shows. A panel offers "Garson çağır" and "Hesabı iste".
+- **Endpoint:** `POST /waiter-calls` relative to the business root: `menitra.com/m/{slug}/waiter-calls` (`menu.path.waiter-calls`) or `{slug}.menitra.com/waiter-calls` (`menu.subdomain.waiter-calls`); `menu.js` derives it from the page path. Like the menu pages: no `web` group, no session, cookies or CSRF; always JSON (`bootstrap/app.php`), `no-store`. Body `{"token", "reason": "waiter"|"bill"}` → `202 {"status": "sent"}`; `422 {"error": "table_token_invalid"}` for an invalid or expired token, a deactivated code or an inactive branch (the guest scans again); `404` while calls aren't offered or the tenant is offline; `429` over the IP limit.
+- **Isolation:** the tenant comes from the URL; the code in the token is looked up through the tenant scope, so a token used on another business's URL finds nothing (`422`). The table and branch come from the stored code, never from the request.
+
+## Data model
+
+| Table | Columns | Notes |
+|---|---|---|
+| `waiter_calls` 🔒 | `location_id`, `location_table_id`, `reason` (`WaiterCallReason`: waiter, bill), `created_at` | History for the `/app` calls screen; pruned after 90 days. |
+| `staff_notifications` 🔒 | `location_id`, `seq` bigserial, `type` (`StaffNotificationType`), `location_table_id` nullable, `pos_check_id` nullable, `pos_kitchen_ticket_id` nullable, `pos_staff_id` nullable (null = all waiters of the branch), `notify_managers` bool, `expires_at`, `created_at` | Index (`tenant_id`, `location_id`, `seq`); composite FKs (table, staff: set null). Display data (table name, ready items) is joined when read, never copied. Delivery queue; pruned after 2 days. |
+| `desktop_devices` (added) | `push_token` nullable (≤ 4096, hidden), `push_platform` nullable (android, ios), `push_token_updated_at` | Set by the device; cleared when FCM answers `UNREGISTERED`/`INVALID_ARGUMENT`, on unpairing and on revocation. |
+
+Web managers get a standard Laravel database notification (`notifications` table, Filament database notifications).
+
+All rows are written only by `StaffNotificationService::notify(...)`, called by `WaiterCallService` (guest call) and by the sales operation that marks a kitchen ticket ready (D5). It runs in the caller's transaction and dispatches the push job **after commit**.
+
+## Delivery
+
+1. **Polling (desktop, mobile in the foreground):** `GET /api/desktop/v1/notifications?after={seq}` with the device token (and `X-Staff-Token` when signed in). Returns at most 50 unexpired notifications of the device's branch after `seq` that are meant for this device (see above), plus `last_seq`. The first call without `after` returns only `last_seq` (no backlog after a restart). Interval: 3 seconds on desktop, 5 seconds on mobile in the foreground. Not an `any-plan` route: it follows `desktop_pos` like the rest.
+2. **Push (mobile):** `PUT /api/desktop/v1/push-token` `{"token", "platform"}` registers the device's FCM token; `DELETE` removes it. `SendStaffPush` (queued, tenant context per [tenancy.md](tenancy.md)) resolves recipient devices and sends one FCM message each: `notification` (title "Masa 5", body "Garson çağırıyor" / "Hesap istiyor" / "Siparişi hazır") plus `data` (`type`, `seq`). Android channel `staff_calls` with high priority and sound; iOS `apns-priority: 10`, `sound: default`. The FCM access token is cached in Redis for 50 minutes. Credentials: `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS` (path to the service account JSON, outside the repo); no credentials → push is skipped and logged once, polling still works.
+3. **Desktop OS notification:** Menitra Desktop polls in the **main process** (keeps running while minimized) and shows Electron's `Notification` with sound, `flashFrame` and a tray badge. No FCM on desktop.
+4. **`/app` (web):** the calls screen polls (`->poll('5s')`); managers receive Filament database notifications with `databaseNotificationsPolling('5s')`. A small script added through a panel render hook plays a sound and shows a browser `Notification` when the tab is in the background, after the user enables it once (browsers require a click before sound).
+
+The device marks notifications read **locally**; nothing is sent back.
+
+## Rules
+
+- Throttle and dedupe guest calls: 10 calls per minute per IP (`throttle:waiter-call`); a repeat for the same table and reason inside 60 seconds is answered as sent but neither recorded nor notified again (`MenuCacheKeys::waiterCallRepeat`).
+- `expires_at` = 15 minutes for calls, 30 minutes for `order_ready`; expired rows are never delivered or pushed.
+- Push payloads carry the table name and the type only: no guest data, no amounts, no staff names.
+- Never log push tokens or the service account; Sentry scrubbing covers `push_token`.
+- Plan: calls need `waiter_call` (`WaiterCallService::isActive()`); device delivery needs `desktop_pos`. A tenant without `desktop_pos` still sees calls in `/app`.

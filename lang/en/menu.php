@@ -154,4 +154,20 @@ return [
         'close' => 'Close',
     ],
 
+    // Waiter calls from table QR menus (components/menu/waiter-call, menu.js waiterCall).
+    'waiter_call' => [
+        'open' => 'Waiter',
+        'title' => 'Table service',
+        'intro' => 'Your request goes to the staff serving your table.',
+        'call' => 'Call a waiter',
+        'bill' => 'Ask for the bill',
+        'close' => 'Close',
+        'sent_waiter' => 'The staff have been told.',
+        'sent_bill' => 'Your bill request has been sent.',
+        'expired' => 'This link has expired. Please scan the QR code on your table again.',
+        'throttled' => 'Too many tries. Please wait a moment and try again.',
+        'failed' => 'Could not send. Check your connection and try again.',
+        'reasons' => ['waiter' => 'Calling a waiter', 'bill' => 'Asking for the bill'],
+    ],
+
 ];
