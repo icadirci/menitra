@@ -1,37 +1,65 @@
 @props(['page' => 'home'])
 
-{{-- $contact (ContactDetails, /admin site settings) comes from the view composer in AppServiceProvider. --}}
+{{--
+    $contact (ContactDetails, /admin site settings) and $restaurantApp
+    (RestaurantAppOffer or null) come from the view composer in AppServiceProvider.
+--}}
 
 @php
     use App\Support\MarketingUrl;
 
     $columns = [
-        __('marketing.footer.product') => [
-            ['label' => __('marketing.nav.features'), 'href' => MarketingUrl::to('features')],
-            ['label' => __('marketing.nav.pricing'), 'href' => MarketingUrl::to('pricing')],
+        __('marketing.footer.products') => [
+            ['label' => __('marketing.footer.qr'), 'href' => MarketingUrl::to('products', fragment: 'qr')],
+            ['label' => __('marketing.footer.till'), 'href' => MarketingUrl::to('products', fragment: 'kasa')],
+            ['label' => __('marketing.footer.waiter'), 'href' => MarketingUrl::to('products', fragment: 'garson')],
+            ['label' => __('marketing.footer.kitchen'), 'href' => MarketingUrl::to('products', fragment: 'mutfak')],
+            ['label' => __('marketing.footer.panel'), 'href' => MarketingUrl::to('products', fragment: 'panel')],
             ['label' => __('marketing.footer.themes'), 'href' => MarketingUrl::to('themes')],
             ['label' => __('shop.marketing.nav'), 'href' => MarketingUrl::to('stands')],
         ],
-        __('marketing.footer.account') => [
+        __('marketing.footer.menitra') => [
+            ['label' => __('marketing.nav.pricing'), 'href' => MarketingUrl::to('pricing')],
+            ['label' => __('marketing.footer.how'), 'href' => MarketingUrl::to('home', fragment: 'senkron')],
+            ['label' => __('marketing.footer.demo'), 'href' => MarketingUrl::to('contact').'?subject=demo'],
+            ['label' => __('marketing.footer.contact'), 'href' => MarketingUrl::to('contact')],
+        ],
+        __('marketing.footer.support') => [
+            ['label' => __('marketing.footer.help'), 'href' => MarketingUrl::to('home', fragment: 'faq')],
+            ['label' => __('marketing.footer.hardware'), 'href' => MarketingUrl::to('products', fragment: 'donanim')],
             ['label' => __('marketing.footer.register'), 'href' => route('register')],
             ['label' => __('marketing.footer.login'), 'href' => route('login')],
             ['label' => __('marketing.footer.reset'), 'href' => route('password.request')],
         ],
-        __('marketing.footer.company') => [
-            ['label' => __('marketing.footer.contact'), 'href' => MarketingUrl::to('contact')],
-            ['label' => __('marketing.footer.help'), 'href' => MarketingUrl::to('home', fragment: 'faq')],
-        ],
     ];
 @endphp
 
-<footer class="bg-ink text-paper">
-    <div class="mx-auto flex max-w-[1200px] flex-col gap-12 px-5 pt-16 pb-10 sm:px-6">
-        <div class="flex flex-wrap justify-between gap-10">
-            <div class="flex max-w-[340px] flex-col gap-4">
-                <a href="{{ MarketingUrl::to('home') }}" class="text-paper no-underline" aria-label="{{ __('auth.home_link') }}">
-                    <x-ui.logo />
+<footer class="bg-ink text-[#C9CDC8]">
+    <div class="mx-auto flex max-w-[1200px] flex-col gap-12 px-5 pt-16 pb-8 sm:px-6">
+        <div class="flex flex-wrap gap-x-10 gap-y-12">
+            <div class="flex max-w-[360px] flex-[1_1_300px] flex-col gap-[18px]">
+                <a href="{{ MarketingUrl::to('home') }}" class="self-start text-paper no-underline" aria-label="{{ __('auth.home_link') }}">
+                    <x-ui.logo :size="34" />
                 </a>
-                <p class="text-[15px] text-[#A9AEAA]">{{ __('marketing.footer.tagline') }}</p>
+                <p class="text-[15px] text-[#9AA09C]">{{ __('marketing.footer.tagline') }}</p>
+
+                @if ($restaurantApp)
+                    <ul class="flex flex-wrap gap-2" aria-label="{{ __('marketing.footer.apps_label') }}">
+                        @foreach (__('marketing.products.downloads.apps') as $app)
+                            <li>
+                                <a href="{{ MarketingUrl::to('products', fragment: 'indir') }}" class="inline-flex h-12 flex-col justify-center rounded-input border border-[#343A37] px-3.5 leading-tight text-paper no-underline hover:border-saffron-500">
+                                    <span class="text-[11px] text-[#9AA09C]">{{ $app[0] }}</span>
+                                    <span class="text-sm font-bold">
+                                        {{ $app[1] }}
+                                        @if ($restaurantApp->earlyAccess)
+                                            <span class="font-medium text-saffron-500">· {{ __('marketing.early_access') }}</span>
+                                        @endif
+                                    </span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
 
                 @if ($contact->email || $contact->phone)
                     <ul class="flex flex-col gap-2 text-[15px]">
@@ -70,25 +98,23 @@
                 @endif
             </div>
 
-            <div class="flex flex-wrap gap-x-16 gap-y-8">
-                @foreach ($columns as $heading => $links)
-                    <div class="flex flex-col gap-3">
-                        <h2 class="text-[13px] font-semibold tracking-[0.12em] text-[#8E938F] uppercase">{{ $heading }}</h2>
-                        @foreach ($links as $link)
-                            <a href="{{ $link['href'] }}" class="text-[15px] text-paper no-underline hover:text-saffron-500">{{ $link['label'] }}</a>
-                        @endforeach
-                    </div>
-                @endforeach
-            </div>
+            @foreach ($columns as $heading => $links)
+                <nav aria-label="{{ $heading }}" class="flex flex-[1_1_160px] flex-col gap-3">
+                    <h2 class="mb-1 text-[13px] font-bold tracking-[0.06em] text-paper uppercase">{{ $heading }}</h2>
+                    @foreach ($links as $link)
+                        <a href="{{ $link['href'] }}" class="text-[15px] text-[#C9CDC8] no-underline hover:text-saffron-500">{{ $link['label'] }}</a>
+                    @endforeach
+                </nav>
+            @endforeach
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm text-[#A9AEAA]">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-[#2A302D] pt-6 text-sm text-[#8A918D]">
             <span>{{ __('marketing.footer.copyright', ['year' => now()->year]) }}</span>
             <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="{{ __('legal.eyebrow') }}">
-                <a href="{{ MarketingUrl::to('privacy') }}" class="text-[#A9AEAA] no-underline hover:text-saffron-500">{{ __('marketing.footer.privacy') }}</a>
-                <a href="{{ MarketingUrl::to('terms') }}" class="text-[#A9AEAA] no-underline hover:text-saffron-500">{{ __('marketing.footer.terms') }}</a>
+                <a href="{{ MarketingUrl::to('privacy') }}" class="text-[#8A918D] no-underline hover:text-saffron-500">{{ __('marketing.footer.privacy') }}</a>
+                <a href="{{ MarketingUrl::to('terms') }}" class="text-[#8A918D] no-underline hover:text-saffron-500">{{ __('marketing.footer.terms') }}</a>
                 {{-- Shown by google-tag.js only while the Ads tag is configured. --}}
-                <button type="button" data-consent-open hidden class="cursor-pointer text-[#A9AEAA] hover:text-saffron-500">{{ __('marketing.consent.settings') }}</button>
+                <button type="button" data-consent-open hidden class="cursor-pointer text-[#8A918D] hover:text-saffron-500">{{ __('marketing.consent.settings') }}</button>
             </nav>
             <x-marketing.language-switcher :page="$page" dark />
         </div>

@@ -125,7 +125,7 @@ class PricingPageTest extends TestCase
         $response = $this->get('/fiyatlar')->assertOk();
 
         $response
-            ->assertSee('x-data="{ yearly: false }"', escape: false)
+            ->assertSee('x-data="{ yearly: false, app: false }"', escape: false)
             ->assertSee('role="radiogroup"', escape: false)
             ->assertSee('₺4.790', escape: false)
             ->assertSee(__('marketing.pricing_page.billed_yearly', ['price' => '₺399,16'], 'tr'), escape: false)
@@ -166,7 +166,7 @@ class PricingPageTest extends TestCase
 
         $this->get('/fiyatlar')
             ->assertOk()
-            ->assertDontSee('role="radiogroup"', escape: false)
+            ->assertDontSee('aria-label="'.__('marketing.pricing_page.billing_label', [], 'tr').'"', escape: false)
             ->assertDontSee(__('marketing.pricing_page.monthly_only', [], 'tr'), escape: false);
     }
 
@@ -255,18 +255,18 @@ class PricingPageTest extends TestCase
         $this->get('/en/pricing')->assertSee('2 branches included')->assertSee('Each additional branch');
     }
 
-    public function test_capabilities_shared_by_every_plan_are_listed_once_with_a_link_to_features(): void
+    public function test_capabilities_shared_by_every_plan_are_listed_once_with_a_link_to_products(): void
     {
         $this->plan('starter', 30000);
 
         $this->get('/fiyatlar')
             ->assertSee(__('marketing.pricing_page.everywhere.title', [], 'tr'))
             ->assertSee(__('marketing.pricing_page.everywhere.items.6.label', [], 'tr'))
-            ->assertSee('href="'.url('/ozellikler').'"', escape: false);
+            ->assertSee('href="'.url('/urunler').'"', escape: false);
 
         $this->get('/en/pricing')
             ->assertSee(__('marketing.pricing_page.everywhere.title', [], 'en'))
-            ->assertSee('href="'.url('/en/features').'"', escape: false);
+            ->assertSee('href="'.url('/en/products').'"', escape: false);
 
         // Without plans there is nothing to compare against: the block is not shown.
         Plan::query()->delete();
@@ -354,13 +354,13 @@ class PricingPageTest extends TestCase
         $trLink = 'href="'.url('/fiyatlar').'"';
         $enLink = 'href="'.url('/en/pricing').'"';
 
-        // Desktop nav, mobile nav, footer, hero button and "compare all plans" under the pricing preview.
-        $this->assertSame(5, substr_count($this->get('/')->getContent(), $trLink));
-        $this->assertSame(5, substr_count($this->get('/en')->getContent(), $enLink));
-        $this->get('/')->assertDontSee('#pricing"', escape: false)->assertSee(__('marketing.pricing.compare_all', [], 'tr'));
+        // Desktop nav, mobile nav, footer, hero price link, the multi-branch card and the button under the pricing preview.
+        $this->assertSame(6, substr_count($this->get('/')->getContent(), $trLink));
+        $this->assertSame(6, substr_count($this->get('/en')->getContent(), $enLink));
+        $this->get('/')->assertDontSee('#pricing"', escape: false)->assertSee(__('marketing.home.pricing.cta', [], 'tr'));
 
-        // Features page: nav, mobile nav, footer, CTA.
-        $this->assertSame(4, substr_count($this->get('/ozellikler')->getContent(), $trLink));
+        // Products page: nav, mobile nav, footer, comparison CTA.
+        $this->assertSame(4, substr_count($this->get('/urunler')->getContent(), $trLink));
     }
 
     public function test_pricing_nav_link_is_marked_as_the_current_page(): void
@@ -369,7 +369,7 @@ class PricingPageTest extends TestCase
 
         $content = $this->get('/fiyatlar')->getContent();
         $this->assertMatchesRegularExpression($current('/fiyatlar'), $content);
-        $this->assertDoesNotMatchRegularExpression($current('/ozellikler'), $content);
+        $this->assertDoesNotMatchRegularExpression($current('/urunler'), $content);
         $this->assertDoesNotMatchRegularExpression($current('/fiyatlar'), $this->get('/')->getContent());
     }
 

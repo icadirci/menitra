@@ -106,15 +106,17 @@ class ContactPageTest extends TestCase
         $trLink = 'href="'.url('/iletisim').'"';
         $enLink = 'href="'.url('/en/contact').'"';
 
-        // Desktop nav, mobile nav, footer and the home CTA ("talk to sales").
-        $this->assertSame(4, substr_count($this->get('/')->getContent(), $trLink));
-        $this->assertSame(4, substr_count($this->get('/en')->getContent(), $enLink));
-        $this->get('/')->assertSee(__('marketing.cta.secondary', [], 'tr'));
+        // Desktop nav, mobile nav and footer; the demo buttons carry ?subject=demo.
+        $this->assertSame(3, substr_count($this->get('/')->getContent(), $trLink));
+        $this->assertSame(3, substr_count($this->get('/en')->getContent(), $enLink));
+        $this->get('/')
+            ->assertSee(__('marketing.cta.secondary', [], 'tr'))
+            ->assertSee('href="'.url('/iletisim').'?subject=demo"', escape: false);
 
         // With home FAQs, their lead links here too.
         Faq::factory()->create(['placement' => FaqPlacement::Home])
             ->translations()->create(['locale' => 'tr', 'question' => 'Soru?', 'answer' => 'Yanıt.']);
-        $this->assertSame(5, substr_count($this->get('/')->getContent(), $trLink));
+        $this->assertSame(4, substr_count($this->get('/')->getContent(), $trLink));
 
         $this->get('/iletisim')->assertSee('aria-current="page"', escape: false);
     }
@@ -152,7 +154,7 @@ class ContactPageTest extends TestCase
     {
         $this->settings(['contact_email' => 'destek@restano.test', 'x_url' => 'https://x.com/restano']);
 
-        foreach (['/', '/ozellikler', '/fiyatlar', '/en'] as $path) {
+        foreach (['/', '/urunler', '/fiyatlar', '/en'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertSee('href="mailto:destek@restano.test"', escape: false)
@@ -320,6 +322,17 @@ class ContactPageTest extends TestCase
         $mail->assertSeeInText('[tıkla](https://evil.test)');
         $mail->assertHasSubject(__('marketing.contact_mail.subject', ['subject' => ContactSubject::Issue->label('tr'), 'name' => 'Ayşe <b>Demir</b>'], 'tr'));
         $mail->assertSeeInHtml('English');
+    }
+
+    public function test_demo_links_preselect_the_demo_subject_and_unknown_values_are_ignored(): void
+    {
+        $this->get('/iletisim?subject=demo')
+            ->assertOk()
+            ->assertSee('<option value="demo" selected', escape: false);
+
+        foreach (['/iletisim', '/iletisim?subject=bogus', '/iletisim?subject[]=demo'] as $path) {
+            $this->get($path)->assertOk()->assertDontSee('selected', escape: false);
+        }
     }
 
     public function test_contact_copy_has_the_same_keys_in_every_locale(): void

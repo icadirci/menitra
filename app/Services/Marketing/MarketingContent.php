@@ -11,6 +11,7 @@ use App\Enums\SocialNetwork;
 use App\Models\Faq;
 use App\Models\Plan;
 use App\Models\PlanLimit;
+use App\Models\RestaurantAppSetting;
 use App\Models\SiteSetting;
 use App\Models\Testimonial;
 use App\Support\Money;
@@ -25,6 +26,9 @@ final class MarketingContent
 {
     /** @var array<string, ContactDetails> locale => details */
     private array $contactDetails = [];
+
+    /** Not loaded yet: false. */
+    private RestaurantAppOffer|false|null $restaurantApp = false;
 
     /**
      * Platform contact details from the /admin site settings. Memoized per
@@ -55,6 +59,31 @@ final class MarketingContent
             ->map(fn (Plan $plan): ?PricingPlan => $this->toPricingPlan($plan))
             ->filter()
             ->values();
+    }
+
+    /**
+     * The restaurant app add-on as advertised on the marketing site, or null
+     * while it is hidden in /admin. Memoized: nav, home and pricing read it.
+     */
+    public function restaurantApp(): ?RestaurantAppOffer
+    {
+        if ($this->restaurantApp !== false) {
+            return $this->restaurantApp;
+        }
+
+        $settings = RestaurantAppSetting::current();
+
+        return $this->restaurantApp = ! $settings->is_public ? null : new RestaurantAppOffer(
+            monthly: $settings->money($settings->monthly_amount),
+            extraPos: $settings->money($settings->extra_pos_amount),
+            extraWaiter: $settings->money($settings->extra_waiter_amount),
+            extraKitchen: $settings->money($settings->extra_kitchen_amount),
+            includedPos: $settings->included_pos_devices,
+            includedWaiters: $settings->included_waiter_devices,
+            includedKitchen: $settings->included_kitchen_displays,
+            yearlyMonths: $settings->yearly_months,
+            earlyAccess: $settings->is_early_access,
+        );
     }
 
     /**

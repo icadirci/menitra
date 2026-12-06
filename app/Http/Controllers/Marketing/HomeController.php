@@ -15,6 +15,7 @@ class HomeController extends Controller
     {
         return view('marketing.home', [
             'plans' => $content->plans(),
+            'restaurantApp' => $content->restaurantApp(),
             'faqs' => $content->faqs(FaqPlacement::Home),
             'testimonials' => $content->testimonials(),
         ]);

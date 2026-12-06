@@ -6,6 +6,11 @@
     $trialDays = (int) config('subscriptions.trial_days');
     $hasYearly = $plans->contains(fn ($plan) => $plan->yearly !== null);
     $comparisonGroups = array_filter($comparison);
+    $appIncluded = $restaurantApp ? [
+        'pos' => $restaurantApp->includedPos,
+        'waiters' => $restaurantApp->includedWaiters,
+        'kitchen' => $restaurantApp->includedKitchen,
+    ] : [];
 @endphp
 
 @section('title', __('marketing.meta.pricing_title'))
@@ -14,13 +19,45 @@
 
 @section('content')
     {{-- Plans and prices are managed in /admin (MarketingContent); without JS the monthly prices are shown. --}}
-    <div x-data="{ yearly: false }">
+    <div x-data="{ yearly: false, app: false }">
         {{-- Hero + billing toggle --}}
         <section class="px-5 pt-[clamp(56px,8vw,96px)] pb-10 text-center sm:px-6">
             <div class="mx-auto flex max-w-[820px] flex-col items-center gap-5">
                 <p class="animated fadeInUp text-[13px] font-semibold tracking-[0.12em] text-forest-700 uppercase">{{ __('marketing.pricing_page.eyebrow') }}</p>
                 <h1 class="animated fadeInUp [animation-delay:80ms] font-display text-[clamp(40px,5.6vw,68px)] leading-none font-bold tracking-[-0.045em] text-balance">{{ __('marketing.pricing_page.title') }}</h1>
                 <p class="animated fadeInUp [animation-delay:160ms] max-w-[560px] text-lg text-pretty text-[#4C514E]">{{ __('marketing.pricing_page.lead', ['days' => $trialDays]) }}</p>
+
+                @if ($restaurantApp && $plans->isNotEmpty())
+                    <div
+                        role="radiogroup"
+                        aria-label="{{ __('marketing.app_offer.product_label') }}"
+                        class="mt-2 grid w-full max-w-[620px] grid-cols-1 gap-1.5 rounded-[22px] border border-line bg-white p-1.5 sm:grid-cols-2"
+                        x-cloak
+                        x-on:keydown.arrow-left.prevent="app = false; $refs.qrOnly.focus()"
+                        x-on:keydown.arrow-right.prevent="app = true; $refs.withApp.focus()"
+                    >
+                        @foreach (['qrOnly' => false, 'withApp' => true] as $ref => $value)
+                            <button
+                                type="button"
+                                role="radio"
+                                x-ref="{{ $ref }}"
+                                class="flex cursor-pointer flex-col items-start gap-0.5 rounded-[16px] px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-forest-700/20"
+                                x-bind:class="{{ $value ? 'app' : '! app' }} ? 'bg-ink text-white' : 'text-graphite hover:bg-paper hover:text-ink'"
+                                x-bind:aria-checked="({{ $value ? 'app' : '! app' }}).toString()"
+                                x-bind:tabindex="{{ $value ? 'app' : '! app' }} ? 0 : -1"
+                                x-on:click="app = {{ $value ? 'true' : 'false' }}"
+                            >
+                                <span class="flex items-center gap-2 text-[15px] font-semibold">
+                                    {{ __($value ? 'marketing.app_offer.with_app' : 'marketing.app_offer.qr_only') }}
+                                    @if ($value && $restaurantApp->earlyAccess)
+                                        <span class="rounded-full bg-saffron-500 px-2 py-0.5 text-[11px] font-bold text-ink">{{ __('marketing.early_access') }}</span>
+                                    @endif
+                                </span>
+                                <span class="text-[13px] opacity-75">{{ __($value ? 'marketing.app_offer.with_app_sub' : 'marketing.app_offer.qr_only_sub') }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
 
                 @if ($hasYearly)
                     <div
@@ -187,6 +224,26 @@
                                             @endif
                                         </div>
                                     @endforeach
+
+                                    @if ($restaurantApp)
+                                        <div x-show="app" x-cloak @class([
+                                            'mt-3 flex flex-col gap-0.5 border-t pt-3 text-sm',
+                                            'border-white/10' => $plan->featured,
+                                            'border-line' => ! $plan->featured,
+                                        ])>
+                                            <p class="flex items-center gap-2 font-semibold">
+                                                <x-ui.icon name="monitor" :size="16" :stroke="2" />
+                                                {{ __('marketing.app_offer.card_app_line') }}
+                                            </p>
+                                            <p>
+                                                <span class="font-display text-xl font-bold" x-show="! yearly">{{ $restaurantApp->monthly->format(omitZeroFraction: true) }}</span>
+                                                <span class="font-display text-xl font-bold" x-show="yearly" x-cloak>{{ $restaurantApp->yearly()->format(omitZeroFraction: true) }}</span>
+                                                <span class="opacity-70" x-show="! yearly">{{ __('marketing.pricing_page.per_month') }}</span>
+                                                <span class="opacity-70" x-show="yearly" x-cloak>{{ __('marketing.pricing_page.per_year') }}</span>
+                                                <span class="opacity-70">· {{ __('marketing.app_offer.per_branch') }}</span>
+                                            </p>
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <a
@@ -220,6 +277,26 @@
                                         </ul>
                                     </div>
                                 @endif
+
+                                @if ($restaurantApp)
+                                    <div class="relative flex flex-col gap-4" x-show="app" x-cloak>
+                                        <h3 class="text-[13px] font-semibold tracking-[0.06em] uppercase opacity-70">{{ __('marketing.app_offer.card_app_includes') }}</h3>
+                                        <ul class="flex flex-col gap-3 text-[15px]">
+                                            @foreach (__('marketing.app_offer.includes', $appIncluded) as $point)
+                                                <li class="flex items-start gap-3">
+                                                    <span @class([
+                                                        'mt-px inline-flex size-[22px] shrink-0 items-center justify-center rounded-full',
+                                                        'bg-saffron-500 text-ink' => $plan->featured,
+                                                        'bg-saffron-500/20 text-[#8A5A12]' => ! $plan->featured,
+                                                    ]) aria-hidden="true">
+                                                        <x-ui.icon name="plus" :size="14" :stroke="2.6" />
+                                                    </span>
+                                                    <span>{{ $point }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
                             </div>
                         </article>
                     @endforeach
@@ -231,7 +308,7 @@
                     <div class="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5">
                         <h2 class="font-display text-[26px] leading-tight font-bold tracking-[-0.02em]">{{ __('marketing.pricing_page.everywhere.title') }}</h2>
                         <p class="text-[15px] text-pretty text-muted">{{ __('marketing.pricing_page.everywhere.lead') }}</p>
-                        <a href="{{ MarketingUrl::to('features') }}" class="group mt-1 inline-flex items-center gap-1.5 self-start font-semibold text-forest-700 no-underline hover:text-forest-900">
+                        <a href="{{ MarketingUrl::to('products') }}" class="group mt-1 inline-flex items-center gap-1.5 self-start font-semibold text-forest-700 no-underline hover:text-forest-900">
                             {{ __('marketing.pricing_page.everywhere.link') }}
                             <x-ui.icon name="arrow-right" :size="16" :stroke="2.2" class="transition-[translate] duration-300 ease-out group-hover:translate-x-0.5" />
                         </a>
@@ -249,6 +326,10 @@
                 </div>
             @endif
         </section>
+
+        @if ($calculator)
+            @include('marketing.partials.app-calculator')
+        @endif
     </div>
 
     {{-- Comparison (rows from PlanFeature limits) --}}

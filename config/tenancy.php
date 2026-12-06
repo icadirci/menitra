@@ -43,7 +43,7 @@ return [
     'reserved_slugs' => [
         'www', 'app', 'api', 'admin', 'dashboard', 'account', 'q', 'm', 'mail', 'smtp',
         'static', 'cdn', 'assets', 'img', 'docs', 'help', 'support', 'status', 'blog',
-        'billing', 'pricing', 'fiyatlar', 'features', 'ozellikler', 'contact', 'iletisim',
+        'billing', 'pricing', 'fiyatlar', 'features', 'ozellikler', 'products', 'urunler', 'contact', 'iletisim',
         'themes', 'temalar', 'privacy', 'gizlilik', 'terms', 'kullanim-kosullari', 'sitemap',
         'login', 'register', 'qr-stand', 'qr-stands', 'shop', 'magaza',
     ],

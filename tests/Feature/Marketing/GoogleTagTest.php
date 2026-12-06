@@ -79,7 +79,7 @@ class GoogleTagTest extends TestCase
     {
         $this->configure();
 
-        foreach (['/', '/ozellikler', '/fiyatlar', '/temalar', '/qr-stand', '/iletisim', '/gizlilik', '/en', '/en/pricing', '/register'] as $path) {
+        foreach (['/', '/urunler', '/fiyatlar', '/temalar', '/qr-stand', '/iletisim', '/gizlilik', '/en', '/en/pricing', '/register'] as $path) {
             $this->assertTag($this->get($path)->assertOk(), $path);
         }
     }

@@ -37,14 +37,14 @@ class HomePageTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('<html lang="tr">', escape: false)
-            ->assertSee(__('marketing.hero.title', [], 'tr'))
+            ->assertSee(__('marketing.home.hero.title', [], 'tr'))
             ->assertSee('hreflang="en"', escape: false);
 
         $this->get('/en')
             ->assertOk()
             ->assertSee('<html lang="en">', escape: false)
-            ->assertSee(__('marketing.hero.title', [], 'en'))
-            ->assertDontSee(__('marketing.hero.title', [], 'tr'));
+            ->assertSee(__('marketing.home.hero.title', [], 'en'))
+            ->assertDontSee(__('marketing.home.hero.title', [], 'tr'));
     }
 
     public function test_home_is_central_domain_only(): void

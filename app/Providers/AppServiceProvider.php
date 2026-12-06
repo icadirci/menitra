@@ -61,7 +61,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * - Footer: platform contact details from the /admin site settings.
+     * - Footer: platform contact details from the /admin site settings and
+     *   the restaurant app offer (early access badge on the app links).
      * - Contact form: per IP, 3 messages a minute and 10 an hour. Over the
      *   limit the visitor is sent back to the form with an error instead of a
      *   bare 429 page.
@@ -69,7 +70,9 @@ class AppServiceProvider extends ServiceProvider
     private function configureMarketing(): void
     {
         View::composer('components.marketing.footer', function ($view): void {
-            $view->with('contact', app(MarketingContent::class)->contactDetails());
+            $content = app(MarketingContent::class);
+            $view->with('contact', $content->contactDetails());
+            $view->with('restaurantApp', $content->restaurantApp());
         });
 
         // Public QR redirects (/q/{code}): generous per-IP limit against enumeration.

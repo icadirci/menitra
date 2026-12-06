@@ -14,6 +14,7 @@ enum ContactSubject: string
     case Billing = 'billing';
     case Issue = 'issue';
     case Partnership = 'partnership';
+    case Demo = 'demo';
 
     public function label(?string $locale = null): string
     {

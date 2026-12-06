@@ -13,6 +13,7 @@
 - [Payments](#payments)
   - [Payment methods and bank transfers](#payment-methods-and-bank-transfers)
 - [Pricing page](#pricing-page)
+- [Restaurant app add-on](#restaurant-app-add-on)
 - [Data retention](#data-retention)
 - [Configuration](#configuration)
 - [Tests](#tests)
@@ -260,6 +261,25 @@ iyzico hosted payment page (3-D Secure, single payment, no installments)
 - Amounts are formatted with `NumberFormatter` (`Money::format()`, `tr_TR`), e.g. `₺1.299` (whole amounts without fraction). The English page uses the `en` locale with TRY. Limit numbers use the page locale (`1.000` / `1,000`).
 - **Decided 2026-11-16:** prices are entered and shown **KDV-inclusive**; the pricing page and the home pricing preview say so under the plan cards (`marketing.pricing.vat_note`). Display only; storage unaffected.
 - CTA: each plan card links to `/register?plan={code}` and shows the plan's own trial length (`Plan::trialDays()`: `plans.trial_days`, else `subscriptions.trial_days`). The page lead and the empty state link to `/register` with `subscriptions.trial_days`.
+- Restaurant app (while it is public): a product toggle "QR menu only / QR menu + restaurant app" (`x-data="{ yearly: false, app: false }"`, ARIA radiogroup) adds the app's per-branch price and what it includes to every card, followed by a promo band and a calculator (`marketing/partials/app-calculator.blade.php`) — see [Restaurant app add-on](#restaurant-app-add-on).
+
+## Restaurant app add-on
+
+**Decided 2026-12-07.** The restaurant management apps (Menitra Desktop till and kitchen display, waiter app for iOS/Android) are sold as an add-on to any QR plan (Başlangıç, Profesyonel, Çoklu Şube), priced **per branch**, KDV-inclusive like the plans:
+
+| | Launch price |
+|---|---|
+| Restaurant app, per branch | ₺999 / month — includes 1 till, 3 waiter devices, 1 kitchen/bar display |
+| Extra till | ₺249 / month |
+| Extra waiter device | ₺69 / month |
+| Extra kitchen/bar display | ₺149 / month |
+| Yearly | 8 × monthly (same rule as the plans) |
+
+- **Why these prices (research 2026-12-07, monthly, excl. KDV):** Adisyo Lite ₺1.250 / Standard ₺1.850 / Pro ₺2.580 (kitchen display from Standard, QR menu extra), Simpra ≈ ₺1.550, Kitchrest ₺1.000 per branch, 360Sipariş from ₺999, MexPos and OxyMenu ≈ ₺750, Menulux ₺665–1.500; SambaPOS and robotPOS sell licences. As a new entrant Menitra sits below the middle of the market: ₺999 incl. KDV ≈ ₺833 excl. KDV with a kitchen display and three waiter devices included, and the QR menu plan (from ₺299) on top still lands below Adisyo Standard.
+- **Storage:** `restaurant_app_settings` (single row `id = 1`, CHECK constraints: monthly > 0, extras ≥ 0, `yearly_months` 1–12), model `RestaurantAppSetting` (`current()` never writes; launch defaults as attribute defaults). Amounts in kuruş, TRY.
+- **Admin:** `/admin/restaurant-app` (`ManageRestaurantApp`, group Subscriptions): visibility (`is_public`), "early access" badge (`is_early_access`), prices (`MoneyInput`), included device counts. Super admins only (`RestaurantAppSettingPolicy::update`, checked in `canAccess()` and again in `save()`).
+- **Marketing:** `MarketingContent::restaurantApp()` returns the allow-listed `RestaurantAppOffer` DTO, or `null` while `is_public` is off (then every add-on block disappears from home, products, pricing and the footer). The pricing calculator gets its input from `PricingController` (`calculator`: per plan monthly/yearly, `max_locations`, included branches and extra-branch prices; the add-on rates) and computes in kuruş in the browser: plan + extra branches (plans with per-branch pricing) + branches × app + extra devices; yearly = plan's yearly price + `yearly_months` × monthly add-on amounts. A plan whose `max_locations` is lower than the chosen branch count shows a warning. **Display only:** nothing is submitted; "start" links to `/register?plan={code}`, "talk to us" to `/iletisim?subject=demo`.
+- **Not built yet (next phase):** the add-on is not billed. To sell it: an add-on subscription item (per branch, device counts) in the subscription model and `BillingCalculator`/`CheckoutService`, add-on choice at registration and in `/app` (design: SiteRegister product step), device limits enforced in `DesktopPairingService` through `FeatureGate`, and moving `desktop_pos` off the plans (today Profesyonel + Çoklu Şube) onto the add-on. Until then the site sells it as "early access" with a setup call, and devices are paired under the current `desktop_pos` plan rule.
 
 ## Plan selection at registration
 

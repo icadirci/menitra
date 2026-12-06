@@ -3,12 +3,12 @@
 @php
     use App\Support\MarketingUrl;
 
-    // Dedicated pages carry 'page' (marked as current); the rest are home page sections until their pages exist.
+    // Links with 'page' are whole pages (marked as current there); the others jump to a section.
     $links = [
-        ['label' => __('marketing.nav.features'), 'href' => MarketingUrl::to('features'), 'page' => 'features'],
-        ['label' => __('marketing.nav.examples'), 'href' => MarketingUrl::to('themes'), 'page' => 'themes'],
+        ['label' => __('marketing.nav.qr'), 'href' => MarketingUrl::to('products', fragment: 'qr')],
+        ['label' => __('marketing.nav.app'), 'href' => MarketingUrl::to('products', fragment: 'kasa')],
+        ['label' => __('marketing.nav.how'), 'href' => MarketingUrl::to('home', fragment: 'senkron')],
         ['label' => __('marketing.nav.pricing'), 'href' => MarketingUrl::to('pricing'), 'page' => 'pricing'],
-        ['label' => __('marketing.nav.faq'), 'href' => MarketingUrl::to('home', fragment: 'faq')],
         ['label' => __('marketing.nav.contact'), 'href' => MarketingUrl::to('contact'), 'page' => 'contact'],
     ];
 @endphp
@@ -23,14 +23,14 @@
             <x-ui.logo />
         </a>
 
-        <nav class="hidden items-center gap-1 md:flex" aria-label="{{ __('marketing.nav.label') }}">
+        <nav class="hidden items-center gap-1 min-[1100px]:flex" aria-label="{{ __('marketing.nav.label') }}">
             @foreach ($links as $link)
                 <a
                     href="{{ $link['href'] }}"
                     @if (($link['page'] ?? null) === $page) aria-current="page" @endif
                     @class([
-                        'rounded-input px-3.5 py-2.5 text-[15px] font-medium no-underline hover:bg-forest-100 hover:text-forest-900',
-                        'bg-forest-100 text-forest-900' => ($link['page'] ?? null) === $page,
+                        'inline-flex h-10 items-center rounded-input px-3 text-[15px] font-medium whitespace-nowrap no-underline hover:bg-forest-100 hover:text-forest-900',
+                        'bg-forest-100 text-forest-700' => ($link['page'] ?? null) === $page,
                         'text-graphite' => ($link['page'] ?? null) !== $page,
                     ])
                 >{{ $link['label'] }}</a>
@@ -38,7 +38,7 @@
         </nav>
 
         <div class="flex items-center gap-2">
-            <x-marketing.language-switcher :page="$page" class="hidden lg:flex" />
+            <x-marketing.language-switcher :page="$page" class="hidden xl:flex" />
             @auth
                 <a href="{{ route('account') }}" class="hidden h-11 items-center rounded-input px-4 text-[15px] font-semibold text-ink no-underline hover:bg-white sm:inline-flex">{{ __('marketing.nav.account') }}</a>
             @else
@@ -47,7 +47,7 @@
             <x-ui.button :href="route('register')" size="sm" class="shadow-none">{{ __('marketing.nav.get_started') }}</x-ui.button>
             <button
                 type="button"
-                class="inline-flex size-11 cursor-pointer items-center justify-center rounded-input border border-[#DAD8CF] bg-white text-ink md:hidden"
+                class="inline-flex size-11 cursor-pointer items-center justify-center rounded-input border border-[#DAD8CF] bg-white text-ink min-[1100px]:hidden"
                 x-on:click="open = ! open"
                 x-bind:aria-expanded="open.toString()"
                 aria-controls="mobile-nav"
@@ -59,7 +59,7 @@
         </div>
     </div>
 
-    <div id="mobile-nav" class="border-t border-line bg-paper md:hidden" x-show="open" x-cloak x-transition.opacity>
+    <div id="mobile-nav" class="border-t border-line bg-paper min-[1100px]:hidden" x-show="open" x-cloak x-transition.opacity>
         <nav class="mx-auto flex max-w-[1200px] flex-col gap-1 px-5 py-4" aria-label="{{ __('marketing.nav.label') }}">
             @foreach ($links as $link)
                 <a

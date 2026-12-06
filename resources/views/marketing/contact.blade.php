@@ -7,7 +7,7 @@
     $quickLinks = array_values(array_filter([
         $hasHomeFaq ? ['label' => __('marketing.contact_page.quick.faq'), 'href' => MarketingUrl::to('home', fragment: 'faq')] : null,
         ['label' => __('marketing.contact_page.quick.plans'), 'href' => MarketingUrl::to('pricing')],
-        ['label' => __('marketing.contact_page.quick.languages'), 'href' => MarketingUrl::to('features')],
+        ['label' => __('marketing.contact_page.quick.languages'), 'href' => MarketingUrl::to('products')],
         ['label' => __('marketing.contact_page.quick.password'), 'href' => route('password.request')],
     ]));
 
@@ -77,7 +77,7 @@
                                     @class([...$inputClasses('subject'), 'h-[50px] cursor-pointer'])
                                 >
                                     @foreach ($subjects as $subject)
-                                        <option value="{{ $subject->value }}" @selected(old('subject') === $subject->value)>{{ $subject->label() }}</option>
+                                        <option value="{{ $subject->value }}" @selected(old('subject', $selectedSubject) === $subject->value)>{{ $subject->label() }}</option>
                                     @endforeach
                                 </select>
                                 @error('subject')
