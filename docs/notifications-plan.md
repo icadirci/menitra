@@ -25,7 +25,7 @@ Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/no
 | N1 | Misafir tarafı: imzalı masa token'ı, çağrı uç noktası, menüde "Garson çağır" / "Hesap" butonları, `waiter_calls` | — | ✅ 2026-12-05 |
 | N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere açılır bildirim + ses, 90/2 gün temizlik | N1 | ✅ 2026-12-05 |
 | N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ✅ 2026-12-05 (Firebase'e karşı gerçek gönderim denenmedi) |
-| N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, tepsi rozeti; PIN girişinde personel oturumu | N2 | ⬜ |
+| N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, görev çubuğu rozeti; PIN girişinde personel oturumu | N2 | 🟡 2026-12-06 kod + typecheck + build; canlı sunucuya karşı denenmedi |
 | N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | ⬜ |
 | N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ⬜ |
 
@@ -74,6 +74,15 @@ Notlar (N3, 2026-12-05):
 - İş yeniden denenmez: bildirim kısa ömürlü ve cihazlar ayrıca sorguluyor.
 - Testler: `tests/Feature/Notifications/StaffPushTest.php` (9), geçti.
 
-## Faz N4–N6
+## Faz N4: Masaüstü
+
+Notlar (2026-12-06):
+- Sorgulama ana süreçte (`menitra-desktop/src/main/notifications.ts`): 3 sn, hata sonrası 30 sn'ye kadar bekleme. Mutfak ekranı ve eşleşmemiş kurulum sorgulamaz. İlk istek `after` olmadan: uygulama açılınca eski çağrılar gösterilmez.
+- Yeni bildirim: sessiz sistem bildirimi (tıklayınca pencere öne gelir), pencere odakta değilse görev çubuğu yanıp söner, açık çağrı sayısı rozet olur (Windows'ta görev çubuğunda kırmızı nokta). Sesi renderer çalar (her sistemde aynı iki tonlu ses), ayrıca bildirim balonu ve üst çubukta zil listesi.
+- "Üzerine alma" yok: çağrı süresi dolana kadar listede kalır, "Tamam" yalnızca o bilgisayarda kapatır.
+- PIN girişinde artık her rol menitra.com'da personel oturumu açar (önceden yalnızca yönetici). Kilitlemek oturumu kapatır. Çevrimdışıyken oturum açılamaz; o zaman çağrı şubenin tüm garsonlarına gider (sunucudaki geri dönüş).
+- "Tepsi rozeti" yerine görev çubuğu rozeti: uygulamanın tepsi simgesi yok, eklemek ayrı bir iş.
+
+## Faz N5–N6
 
 Masaüstü ve mobil ayrıntıları kendi CLAUDE.md dosyalarındaki faz tablolarına işlenir. N6, D5'in `pos_checks` ve mutfak fişi "hazır" işlemine bağlıdır.
