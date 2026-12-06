@@ -119,6 +119,23 @@ class StaffSessionTest extends TestCase
         $this->write($token)->assertCreated();
     }
 
+    public function test_a_new_sign_in_ends_the_other_sessions_of_the_device_only(): void
+    {
+        $waiter = $this->posStaff($this->tenant, ['name' => 'Mehmet', 'role' => 'waiter', 'location_id' => $this->moda->getKey()], '5678');
+        $second = $this->pairDevice($this->tenant, $this->moda);
+
+        $first = $this->staffToken($this->device, $this->manager);
+        $elsewhere = $this->staffToken($second, $this->manager);
+
+        // The waiter takes over this device: the manager's session here ends
+        // (notifications for the manager stop reaching it), not the one on the other device.
+        $this->staffToken($this->device, $waiter, '5678');
+
+        $this->write($first)->assertUnauthorized();
+        $this->write($elsewhere, $second)->assertCreated();
+        $this->inTenant($this->tenant, fn () => $this->assertSame(2, PosStaffSession::query()->whereNull('revoked_at')->count()));
+    }
+
     public function test_sign_out_pin_change_and_deactivation_end_the_session(): void
     {
         $token = $this->staffToken($this->device, $this->manager);

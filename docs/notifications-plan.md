@@ -26,7 +26,7 @@ Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/no
 | N2 | `staff_notifications`, `StaffNotificationService`, `GET /notifications`, `/app` çağrılar ekranı + yöneticilere açılır bildirim + ses, 90/2 gün temizlik | N1 | ✅ 2026-12-05 |
 | N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ✅ 2026-12-05 (Firebase'e karşı gerçek gönderim denenmedi) |
 | N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, görev çubuğu rozeti; PIN girişinde personel oturumu | N2 | 🟡 2026-12-06 kod + typecheck + build; canlı sunucuya karşı denenmedi |
-| N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | ⬜ |
+| N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | 🟡 2026-12-06 kod + testler + Android debug derlemesi; gerçek Firebase ve cihazda denenmedi |
 | N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ⬜ |
 
 Önerilen sıra: N1 → N2 → N3 → N4 → N5, N6 D5'ten sonra. `PlanFeature::WaiterCall::isAvailable()` N2 bitince açılır.
@@ -83,6 +83,16 @@ Notlar (2026-12-06):
 - PIN girişinde artık her rol menitra.com'da personel oturumu açar (önceden yalnızca yönetici). Kilitlemek oturumu kapatır. Çevrimdışıyken oturum açılamaz; o zaman çağrı şubenin tüm garsonlarına gider (sunucudaki geri dönüş).
 - "Tepsi rozeti" yerine görev çubuğu rozeti: uygulamanın tepsi simgesi yok, eklemek ayrı bir iş.
 
-## Faz N5–N6
+## Faz N5: Mobil
+
+Notlar (2026-12-06):
+- Ön planda 5 sn'de bir sorgulama; push gelince, PIN girişinden ve uygulamaya dönünce hemen. Yeni çağrı Bildirimler ekranına "Çağrılar" türünde düşer, telefon iki kez titrer, sistem uyarı sesi ve alt bilgi çıkar.
+- Firebase ayarları derleme anında `--dart-define` ile verilir (`FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_APP_ID`); repoya Firebase dosyası girmez. Değerler yoksa push kapalıdır, sorgulama çalışır.
+- Android: `staff_calls` kanalı yerel kodla (`MainActivity.kt`, ek paket yok). iOS: push yetkisi (entitlements), arka plan modu, minimum iOS 15 (Firebase şartı). APNs anahtarı Firebase konsoluna yüklenmeli.
+- Her rol PIN girişinde sunucuda oturum açar. 5 dk arka plandan sonra gelen PIN ekranı oturumu kapatmaz (cepteki telefon push almaya devam eder); "Kilitle / kişi değiştir" kapatır.
+- Sunucu: bir cihazda yeni oturum açılınca o cihazın diğer oturumları kapanır (telefonu devralan garsona öncekinin çağrıları gitmez). Test: `StaffSessionTest`.
+- firebase_messaging 17'de `getToken` kullanımdan kalkmış görünüyor; yerine gelen `register()` kayıt token'ı değil kurulum kimliği veriyor. Sunucu kayıt token'ıyla gönderdiği için şimdilik `getToken` kullanılıyor.
+
+## Faz N6
 
 Masaüstü ve mobil ayrıntıları kendi CLAUDE.md dosyalarındaki faz tablolarına işlenir. N6, D5'in `pos_checks` ve mutfak fişi "hazır" işlemine bağlıdır.

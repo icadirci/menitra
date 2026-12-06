@@ -21,8 +21,9 @@ use SensitiveParameter;
  *
  * Wrong PINs are counted per staff member (not per device): after
  * desktop.pin_attempts the member is locked for desktop.pin_lock_seconds.
- * A session ends when it expires, on sign-out, on a PIN change or
- * deactivation, and with its device or staff row.
+ * A session ends when it expires, on sign-out, on the next sign-in on the
+ * same device, on a PIN change or deactivation, and with its device or
+ * staff row.
  */
 final class PosStaffSessionService
 {
@@ -61,6 +62,15 @@ final class PosStaffSessionService
         }
 
         RateLimiter::clear($key);
+
+        // One person at a time per device: a new sign-in ends the device's
+        // other sessions, so notifications for the previous person stop
+        // reaching it (docs/architecture/notifications.md § Who is on which device).
+        PosStaffSession::query()
+            ->where('desktop_device_id', $device->getKey())
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->update(['revoked_at' => now()]);
 
         $token = self::TOKEN_PREFIX.Str::random(48);
         $session = new PosStaffSession;
