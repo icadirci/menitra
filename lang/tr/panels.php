@@ -728,6 +728,8 @@ return [
                 'receipt_footer_placeholder' => 'Afiyet olsun, yine bekleriz!',
                 'service_charge' => 'Varsayılan servis bedeli',
                 'service_charge_none' => 'Yok',
+                'reset_hour' => 'Adisyon numaraları her gün şu saatte 1’den başlar',
+                'reset_hour_help' => 'Gece geç saate kadar açıksanız kapanıştan sonraki bir saati seçin. Örneğin 05:00 seçiliyse saat 02:00’de açılan adisyon önceki günün numarasını devam ettirir. Şubenin saat dilimine göredir.',
             ],
         ],
         'waiter_calls' => [

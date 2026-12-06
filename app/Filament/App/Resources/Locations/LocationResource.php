@@ -348,6 +348,7 @@ class LocationResource extends Resource
                     'tax_number' => $setting->tax_number,
                     'receipt_footer' => $setting->receipt_footer,
                     'service_charge_percent' => $setting->service_charge_percent ?? 0,
+                    'check_number_reset_hour' => $setting->check_number_reset_hour ?? LocationPosSettingsService::DEFAULT_RESET_HOUR,
                 ];
             })
             ->schema([
@@ -373,6 +374,13 @@ class LocationResource extends Resource
                     ->options([0 => __('panels.app.pos_settings.fields.service_charge_none'), 5 => '%5', 10 => '%10', 15 => '%15'])
                     ->selectablePlaceholder(false)
                     ->default(0),
+                Select::make('check_number_reset_hour')
+                    ->label(__('panels.app.pos_settings.fields.reset_hour'))
+                    ->helperText(__('panels.app.pos_settings.fields.reset_hour_help'))
+                    ->options(collect(range(0, 23))->mapWithKeys(fn (int $h): array => [$h => sprintf('%02d:00', $h)])->all())
+                    ->selectablePlaceholder(false)
+                    ->required()
+                    ->default(LocationPosSettingsService::DEFAULT_RESET_HOUR),
             ])
             ->successNotificationTitle(__('panels.app.pos_settings.saved'))
             ->action(function (Location $record, array $data, Action $action): void {

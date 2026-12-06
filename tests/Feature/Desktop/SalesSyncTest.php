@@ -20,12 +20,15 @@ use App\Models\Tenant;
 use App\Models\WaiterCall;
 use App\Services\Locations\LocationTableService;
 use App\Services\Notifications\StaffNotificationService;
+use App\Services\Pos\LocationPosSettingsService;
 use App\Services\Subscription\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Tests\Feature\Desktop\Concerns\PairsDesktopDevices;
 use Tests\Support\BuildsMenus;
 use Tests\TestCase;
@@ -296,5 +299,33 @@ class SalesSyncTest extends TestCase
         ])->assertJsonPath('results.*.status', ['applied', 'applied', 'applied', 'rejected', 'applied']);
 
         $this->feed()->assertJsonPath('checks.0.payments', [])->assertJsonPath('checks.0.kind', 'delivery');
+    }
+
+    public function test_check_numbers_start_again_each_day_at_the_branchs_hour(): void
+    {
+        $this->inTenant($this->tenant, fn () => app(LocationPosSettingsService::class)->save($this->moda, ['check_number_reset_hour' => 5]));
+        $open = fn (): string => (string) $this->upload([$this->op('check.open', ['check_id' => (string) Str::ulid(), 'table_id' => $this->table->getKey()])])
+            ->assertJsonPath('results.0.status', 'applied')->json('last_seq');
+        $numbers = fn (): array => $this->inTenant($this->tenant, fn (): array => PosCheck::query()->orderBy('id')->get()
+            ->map(fn (PosCheck $c): string => $c->number_day->toDateString().'#'.$c->number)->all());
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 22:00', 'Europe/Istanbul'));
+        $open();
+        $open();
+        // 02:00 is still the evening's business day.
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 02:00', 'Europe/Istanbul'));
+        $open();
+        // After 05:00 a new day starts at 1.
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 05:30', 'Europe/Istanbul'));
+        $open();
+
+        $this->assertSame(['2026-12-07#1', '2026-12-07#2', '2026-12-07#3', '2026-12-08#1'], $numbers());
+        $this->feed()->assertJsonPath('checks.3.number', 1)->assertJsonPath('checks.3.number_day', '2026-12-08');
+    }
+
+    public function test_the_reset_hour_is_validated(): void
+    {
+        $this->expectException(ValidationException::class);
+        $this->inTenant($this->tenant, fn () => app(LocationPosSettingsService::class)->save($this->moda, ['check_number_reset_hour' => 24]));
     }
 }

@@ -22,6 +22,6 @@ class PosLocationSync extends Model
 
     protected function casts(): array
     {
-        return ['seq' => 'integer', 'next_check_number' => 'integer'];
+        return ['seq' => 'integer', 'next_check_number' => 'integer', 'number_day' => 'immutable_date'];
     }
 }

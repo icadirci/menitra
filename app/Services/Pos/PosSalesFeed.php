@@ -89,6 +89,7 @@ final class PosSalesFeed
             'id' => $check->public_id,
             'seq' => $check->seq,
             'number' => $check->number,
+            'number_day' => $check->number_day->toDateString(),
             'local_number' => $check->local_number,
             'kind' => $check->kind->value,
             'table_id' => $check->location_table_id === null ? null : (int) $check->location_table_id,

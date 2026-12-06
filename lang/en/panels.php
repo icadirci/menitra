@@ -728,6 +728,8 @@ return [
                 'receipt_footer_placeholder' => 'Thank you, see you again!',
                 'service_charge' => 'Default service charge',
                 'service_charge_none' => 'None',
+                'reset_hour' => 'Check numbers start again at 1 every day at',
+                'reset_hour_help' => 'If you are open late, choose an hour after closing. With 05:00, a check opened at 02:00 continues the previous day’s numbers. In the branch’s time zone.',
             ],
         ],
         'waiter_calls' => [

@@ -25,6 +25,7 @@ class LocationPosSetting extends Model
         'tax_number',
         'receipt_footer',
         'service_charge_percent',
+        'check_number_reset_hour',
     ];
 
     /** @var list<string> */
@@ -38,6 +39,7 @@ class LocationPosSetting extends Model
             // A personal TC kimlik no for sole traders: encrypted at rest.
             'tax_number' => 'encrypted',
             'service_charge_percent' => 'integer',
+            'check_number_reset_hour' => 'integer',
         ];
     }
 

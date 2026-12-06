@@ -8,6 +8,7 @@ use App\Exceptions\CrossTenantWriteException;
 use App\Models\Location;
 use App\Models\LocationPosSetting;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -18,6 +19,9 @@ final class LocationPosSettingsService
 {
     public const int MAX_SERVICE_CHARGE = 25;
 
+    /** Check numbers start again at this local hour unless the branch chose another. */
+    public const int DEFAULT_RESET_HOUR = 5;
+
     public function __construct(private readonly TenantContext $context) {}
 
     /**
@@ -26,11 +30,15 @@ final class LocationPosSettingsService
     public function for(Location $location): LocationPosSetting
     {
         return $location->posSetting()->first()
-            ?? new LocationPosSetting(['location_id' => $location->getKey(), 'service_charge_percent' => 0]);
+            ?? new LocationPosSetting([
+                'location_id' => $location->getKey(),
+                'service_charge_percent' => 0,
+                'check_number_reset_hour' => self::DEFAULT_RESET_HOUR,
+            ]);
     }
 
     /**
-     * @param  array<string, mixed>  $data  pos_menu_id, tax_office, tax_number, receipt_footer, service_charge_percent
+     * @param  array<string, mixed>  $data  pos_menu_id, tax_office, tax_number, receipt_footer, service_charge_percent, check_number_reset_hour
      *
      * @throws ValidationException
      */
@@ -71,10 +79,33 @@ final class LocationPosSettingsService
             $setting->service_charge_percent = $percent;
         }
 
+        if (array_key_exists('check_number_reset_hour', $data)) {
+            $hour = filter_var($data['check_number_reset_hour'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 23]]);
+
+            if ($hour === false) {
+                throw ValidationException::withMessages(['check_number_reset_hour' => __('validation.between.numeric', ['attribute' => 'check_number_reset_hour', 'min' => 0, 'max' => 23])]);
+            }
+
+            $setting->check_number_reset_hour = $hour;
+        }
+
         $setting->location_id = $location->getKey();
         $setting->save();
 
         return $setting;
+    }
+
+    /**
+     * The business day a check opened now belongs to: the branch's local date,
+     * which changes at its reset hour instead of midnight (a check at 02:00
+     * with reset hour 05:00 still counts for the evening before).
+     */
+    public function numberDay(Location $location, ?CarbonImmutable $at = null): CarbonImmutable
+    {
+        $hour = $location->posSetting()->value('check_number_reset_hour') ?? self::DEFAULT_RESET_HOUR;
+        $timezone = $location->timezone ?: config('app.timezone');
+
+        return ($at ?? CarbonImmutable::now())->setTimezone($timezone)->subHours((int) $hour)->startOfDay();
     }
 
     /**

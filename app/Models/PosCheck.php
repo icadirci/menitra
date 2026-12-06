@@ -33,6 +33,7 @@ class PosCheck extends Model
             'status' => PosCheckStatus::class,
             'customer_phone' => 'encrypted',
             'number' => 'integer',
+            'number_day' => 'immutable_date',
             'local_number' => 'integer',
             'guests' => 'integer',
             'discount_percent' => 'integer',

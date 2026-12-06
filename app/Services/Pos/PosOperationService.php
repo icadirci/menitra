@@ -70,7 +70,10 @@ final class PosOperationService
     /** @var list<PosKitchenTicket> tickets that became ready in the current operation */
     private array $readyTickets = [];
 
-    public function __construct(private readonly StaffNotificationService $notifications) {}
+    public function __construct(
+        private readonly StaffNotificationService $notifications,
+        private readonly LocationPosSettingsService $settings,
+    ) {}
 
     /**
      * @param  list<array{id: string, type: string, at: string, staff_id?: string|null, payload: array<string, mixed>}>  $operations
@@ -223,11 +226,21 @@ final class PosOperationService
 
         $waiter = array_key_exists('waiter_id', $p) ? $this->staffMember($device, $p['waiter_id']) : $staff;
 
+        // Numbers start at 1 each business day (the branch's reset hour). The
+        // day is taken when the server receives the check, so a check
+        // uploaded late still gets a number of the current day.
+        $day = $this->settings->numberDay($device->location);
+        if ($sync->number_day === null || $sync->number_day->lessThan($day)) {
+            $sync->number_day = $day;
+            $sync->next_check_number = 1;
+        }
+
         $check = new PosCheck;
         $check->forceFill([
             'location_id' => $device->location_id,
             'public_id' => $p['check_id'],
             'number' => $sync->next_check_number++,
+            'number_day' => $sync->number_day,
             'local_number' => $p['local_no'] ?? null,
             'kind' => $kind,
             'location_table_id' => $table?->getKey(),
