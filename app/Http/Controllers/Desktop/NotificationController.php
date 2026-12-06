@@ -53,6 +53,10 @@ class NotificationController extends Controller
                     'name' => $notification->table->name,
                 ],
                 'staff_id' => $notification->staff?->public_id,
+                'ticket' => $notification->ticket === null ? null : [
+                    'id' => $notification->ticket->public_id,
+                    'check_id' => $notification->ticket->check?->public_id,
+                ],
                 'managers' => $notification->notify_managers,
                 'created_at' => $notification->created_at->toIso8601String(),
                 'expires_at' => $notification->expires_at->toIso8601String(),

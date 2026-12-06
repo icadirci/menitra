@@ -124,6 +124,7 @@ class StaffNotificationsTest extends TestCase
                 'type' => 'waiter_call',
                 'table' => ['id' => (int) $this->table->id, 'name' => 'Masa 5'],
                 'staff_id' => null,
+                'ticket' => null,
                 'managers' => true,
                 'created_at' => $new->created_at->toIso8601String(),
                 'expires_at' => $new->expires_at->toIso8601String(),

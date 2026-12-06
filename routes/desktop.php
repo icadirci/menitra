@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Http\Controllers\Desktop\AreaController;
 use App\Http\Controllers\Desktop\CatalogController;
 use App\Http\Controllers\Desktop\CategoryController;
+use App\Http\Controllers\Desktop\FeedController;
 use App\Http\Controllers\Desktop\ItemController;
 use App\Http\Controllers\Desktop\NotificationController;
+use App\Http\Controllers\Desktop\OperationController;
 use App\Http\Controllers\Desktop\PairDeviceController;
 use App\Http\Controllers\Desktop\PosSettingsController;
 use App\Http\Controllers\Desktop\PushTokenController;
@@ -41,6 +43,10 @@ Route::domain(config('tenancy.central_domain'))
         Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class.':'.AuthenticateDesktopDevice::ANY_PLAN])->group(function (): void {
             Route::get('session', [SessionController::class, 'show'])->name('session.show');
             Route::delete('session', [SessionController::class, 'destroy'])->name('session.destroy');
+
+            // Sales (D5/D6): never refused for plan reasons, so sales data is never lost.
+            Route::post('operations', OperationController::class)->name('operations');
+            Route::get('feed', FeedController::class)->name('feed');
         });
 
         // Routes below need desktop_pos in the live plan.

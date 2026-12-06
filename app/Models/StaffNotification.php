@@ -47,6 +47,11 @@ class StaffNotification extends Model
         return $this->belongsTo(LocationTable::class, 'location_table_id');
     }
 
+    public function ticket(): BelongsTo
+    {
+        return $this->belongsTo(PosKitchenTicket::class, 'pos_kitchen_ticket_id');
+    }
+
     public function staff(): BelongsTo
     {
         return $this->belongsTo(PosStaff::class, 'pos_staff_id');

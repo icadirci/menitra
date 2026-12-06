@@ -41,8 +41,8 @@ Oturum kuralları (launch-plan ile aynı):
 | D2 | POS ana veri şeması: alanlar, masa yerleşimi, KDV, mutfak istasyonu, `pos_staff`, şube POS ayarları | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**: Docker kapalıydı) |
 | D3 | Katalog uç noktası (tek anlık görüntü + ETag) | M | 🟡 kod 2026-12-04 (testler yazıldı, **çalıştırılmadı**) |
 | D4 | Personel PIN oturumu + yönetim yazma uç noktaları (menü, masa, alan, personel, işletme) | L | 🟡 kod 2026-12-05 (testler yazıldı, **çalıştırılmadı**) |
-| D5 | Satış verisi şeması + işlem yükleme uç noktası | L | ⬜ |
-| D6 | Canlı akış (`feed`), çoklu cihaz | M | ⬜ |
+| D5 | Satış verisi şeması + işlem yükleme uç noktası | L | ✅ 2026-12-06 (testler geçti) |
+| D6 | Canlı akış (`feed`), çoklu cihaz | M | ✅ 2026-12-06 (testler geçti) |
 | D7 | `/app` sayfaları: satış raporları, adisyon geçmişi (POS personeli, alanlar, KDV/istasyon, POS ayarları D2'de yapıldı) | L | ⬜ |
 | D8 | Sağlamlaştırma: saklama süresi, admin görünümü, yük ve güvenlik testleri, `isAvailable()` açılışı | M | ⬜ |
 
@@ -55,8 +55,8 @@ Oturum kuralları (launch-plan ile aynı):
 | M2 | Katalog eşitleme, sunucu kimlikleri, kuruş, çevrimdışı önbellek, çevrimdışı PIN doğrulama | D3 | 🟡 kod 2026-12-04 (typecheck + build) |
 | M3 | Personel oturumu (yönetim yazmaları için token; PIN doğrulama M2'de yapıldı) | D4 | 🟡 kod 2026-12-05 (typecheck + build) |
 | M4 | Yönetim düzenlemeleri API'ye | D4 | 🟡 kod 2026-12-05 (typecheck + build) |
-| M5 | Satış işlem kuyruğu (outbox) | D5 | ⬜ |
-| M6 | Çoklu cihaz canlı akış | D6 | ⬜ |
+| M5 | Satış işlem kuyruğu (outbox) | D5 | 🟡 kod 2026-12-06 (typecheck + build) |
+| M6 | Çoklu cihaz canlı akış | D6 | 🟡 kod 2026-12-06 (typecheck + build) |
 | M7 | Paketleme: sunucu adresi, otomatik güncelleme, kod imzalama, hata raporlama | — | ⬜ |
 
 Önerilen sıra: D0 → D1 → M0 → M1 → D2 → D3 → M2 → D4 → M3 → M4 → D5 → M5 → D6 → M6 → D7 → D8 → M7.
@@ -131,7 +131,12 @@ Uygulandı (2026-12-05, migration `2026_12_05_100000_create_pos_staff_sessions_t
 - Plan özelliği kaybedilse bile **yükleme kabul edilir** (satış verisi asla kaybolmaz); yalnızca yeni cihaz eşleştirme ve katalog düzenleme kapanır.
 - Saklama: süresiz (kullanıcı kararı 2026-12-04); müşteri telefonu `encrypted` cast ile, `/admin`'de ve loglarda gösterilmez.
 
+Notlar (D5, 2026-12-06): Kullanıcının bildirdiği sorun üzerine yapıldı ("mobilden eklenen sipariş masaüstüne ve mutfak ekranına düşmüyor"). Migration `2026_12_06_100000_create_pos_sales_tables`; `PosOperationService` (şube satırı kilidi, işlem başına savepoint, idempotent), `POST /operations` (`any-plan`). Ayrıntılar ve işlem türleri: [architecture/desktop-api.md § Sales](architecture/desktop-api.md#sales). Plandan sapmalar: KDV/fiyat uyarısı yok (cihazın değeri satış olarak saklanır); adisyon numarası şube başına sürekli sayaç (günlük sıfırlama yok); `payment.remove` ve `check.update.kind` masaüstünün mevcut ekranları için eklendi. Testler: `tests/Feature/Desktop/SalesSyncTest.php` (12, geçti).
+
 ## Faz D6: Canlı akış (M)
+
+Notlar (2026-12-06): `GET /feed?after=` değişen adisyonları tam haliyle gönderir (işlem listesi değil); cihaz kendi bekleyen işlemi olan adisyonları atlar. `after` yoksa açık + son 12 saatte kapanan adisyonlar. Her feed isteği "hazır bekleyen" hatırlatmalarını da gönderir (N6).
+
 
 - `GET /api/desktop/v1/feed?after={seq}` → şubenin `seq`'ten sonraki uygulanmış işlemleri ve etkilenen adisyon/fiş durumları (en çok 500). Mutfak 2 sn, diğerleri 5 sn sorar.
 - Masa durumu, mutfak fişi durumu tüm cihazlarda tutarlı.

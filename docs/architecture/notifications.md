@@ -15,9 +15,9 @@ Requested 2026-12-05. Tells staff, without them watching a screen, that a guest 
 |---|---|---|---|
 | `waiter_call` | A guest taps "Garson çağır" on a table QR menu | The table's waiter, else all waiters of the branch | Yes |
 | `bill_request` | A guest taps "Hesap" | Same as `waiter_call` | Yes |
-| `order_ready` | The kitchen marks a ticket ready (sales operation, phase D5) | The check's waiter, else all waiters of the branch | No |
+| `order_ready` | The kitchen marks a ticket ready (sales operation, phase D5); repeated every 3 minutes, at most 3 times, while the ticket stays ready on an open check | The check's waiter, else all waiters of the branch | No |
 
-- **The table's waiter** is the `pos_staff` member who currently owns the open check of that table (`pos_checks.waiter_pos_staff_id`, set on `check.open` and changed by "take over"; phase D5). Until D5 exists the server knows no checks, so every call goes to all waiters of the branch.
+- **The table's waiter** is the `pos_staff` member who currently owns the open check of that table (`pos_checks.waiter_pos_staff_id`, set on `check.open` and changed by "take over"; built with D5 on 2026-12-06).
 - **Waiters** are active `pos_staff` with role `waiter` working at the branch (or at every branch). Cashiers get them too only when they are the check's waiter.
 - **Managers** are (a) `pos_staff` with role `manager` at the branch, on their devices, and (b) web members of the tenant who reach the branch in `/app`: the owner and `manager` members assigned to it. `branch_staff` web members see the calls screen but get no pop-up.
 - **Fallback:** if the chosen waiter has no live staff session on any device (see below), the notification goes to all waiters of the branch, so a call is never lost.
@@ -40,7 +40,7 @@ Broadcast notifications (all waiters of the branch) go to every `waiter` and `po
 | Table | Columns | Notes |
 |---|---|---|
 | `waiter_calls` 🔒 | `location_id`, `location_table_id`, `reason` (`WaiterCallReason`: waiter, bill), `created_at` | History for the `/app` calls screen; pruned after 90 days. |
-| `staff_notifications` 🔒 | `location_id`, `type` (`StaffNotificationType`), `location_table_id` nullable, `pos_staff_id` nullable (null = all waiters of the branch), `notify_managers` bool, `expires_at`, `created_at` | The `id` is the sequence devices poll after. Index (`tenant_id`, `location_id`, `id`); composite FKs to the branch, the table (same branch) and the staff member (cascade). `pos_check_id` / `pos_kitchen_ticket_id` come with N6. Display data (table name) is joined when read, never copied. Pruned after 2 days. |
+| `staff_notifications` 🔒 | `location_id`, `type` (`StaffNotificationType`), `location_table_id` nullable, `pos_staff_id` nullable (null = all waiters of the branch), `notify_managers` bool, `expires_at`, `created_at` | The `id` is the sequence devices poll after. Index (`tenant_id`, `location_id`, `id`); composite FKs to the branch, the table (same branch) and the staff member (cascade). `pos_kitchen_ticket_id` (nullable, composite FK) names the ticket of an `order_ready` (N6); the poll answer carries `ticket: {id, check_id}` (public ids). Display data (table name) is joined when read, never copied. Pruned after 2 days. |
 | `desktop_devices` (added) | `push_token` nullable (≤ 4096, **globally unique**, hidden), `push_platform` nullable (android, ios), `push_token_updated_at` | Set by the device (`PUT /push-token`); cleared by `DELETE /push-token`, on unpairing and revocation, and when FCM answers 404 / `UNREGISTERED` / `SENDER_ID_MISMATCH`. Registering a token takes it away from any other device row first, also of another business (a reinstalled phone paired again), so pushes never reach the wrong business. |
 
 All rows are written only by `StaffNotificationService` (`notifyWaiterCall()`, in `GuestWaiterCallService`'s transaction with the `waiter_calls` row) and by the sales operation that marks a kitchen ticket ready (D5). It runs in the caller's transaction and dispatches the push job **after commit**.

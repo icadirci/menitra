@@ -27,7 +27,7 @@ Oturum kuralları `desktop-plan.md` ile aynı: her faz ayrı oturumda ("`docs/no
 | N3 | FCM gönderimi: `PUT/DELETE /push-token`, `SendStaffPush` işi, `config/services.php` firebase, token temizliği | N2 | ✅ 2026-12-05 (Firebase'e karşı gerçek gönderim denenmedi) |
 | N4 | Masaüstü: ana süreçte 3 sn polling, işletim sistemi bildirimi, ses, `flashFrame`, görev çubuğu rozeti; PIN girişinde personel oturumu | N2 | 🟡 2026-12-06 kod + typecheck + build; canlı sunucuya karşı denenmedi |
 | N5 | Mobil: ön planda 5 sn polling + Bildirimler ekranı, FCM kaydı, Android kanalı, iOS APNs; PIN girişinde personel oturumu | N3 | 🟡 2026-12-06 kod + testler + Android debug derlemesi; gerçek Firebase ve cihazda denenmedi |
-| N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ⬜ |
+| N6 | "Sipariş hazır" ve masanın garsonuna hedefleme (`pos_checks.waiter_pos_staff_id`) | D5 | ✅ 2026-12-06 sunucu (testler geçti); masaüstü/mobil kod |
 
 Önerilen sıra: N1 → N2 → N3 → N4 → N5, N6 D5'ten sonra. `PlanFeature::WaiterCall::isAvailable()` N2 bitince açılır.
 
@@ -96,3 +96,10 @@ Notlar (2026-12-06):
 ## Faz N6
 
 Masaüstü ve mobil ayrıntıları kendi CLAUDE.md dosyalarındaki faz tablolarına işlenir. N6, D5'in `pos_checks` ve mutfak fişi "hazır" işlemine bağlıdır.
+
+Notlar (N6, 2026-12-06):
+- Mutfak fişi "Hazır" yapılınca adisyonun garsonuna `order_ready` gider (garsonun oturumu yoksa şubedeki tüm garsonlara); yöneticilere gitmez. Bildirim yanıtında `ticket: {id, check_id}` var.
+- **Hatırlatma (kullanıcı kararı 2026-12-06):** fiş hazır kaldıkça ve adisyon açıkken 3 dakikada bir, en çok 3 kez yeniden gönderilir. Zamanlanmış iş yerine feed isteklerinde yapılır (mutfak ekranı 2 sn'de bir sorar; koşullu güncelleme ile her hatırlatma bir kez).
+- Garson çağrısı artık masanın açık adisyonunun garsonuna gider.
+- Teslim: mutfak ekranında "Teslim edildi" ya da garson telefonunda "Teslim ettim" (`ticket.served`).
+

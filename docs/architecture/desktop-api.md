@@ -14,7 +14,7 @@ Requested 2026-12-03. Menitra Desktop (`menitra-desktop`, Electron) is the point
 - [Staff sessions](#staff-sessions)
 - [Management writes](#management-writes)
 - [Data model](#data-model)
-- [Planned: staff sessions, sales](#planned-staff-sessions-sales)
+- [Sales](#sales)
 - [Tests](#tests)
 
 ## Principles
@@ -76,10 +76,10 @@ Desktop → Authorization: Bearer mdt_…  → AuthenticateDesktopDevice
 | POST, PUT, DELETE | `/items`, `/items/{public_id}`, `/items/{public_id}/sold-out` | till + manager | D4 | Items, variants, sold-out |
 | POST, PATCH, DELETE, PUT | `/staff`, `/staff/{public_id}`, `/staff/{public_id}/pin` | till + manager | D4 | Staff of the branch |
 | PATCH | `/pos-settings` | till + manager | D4 | Receipt details, service charge |
-| POST | `/api/desktop/v1/operations` | device | D5 | Upload sales operations (idempotent) |
+| POST | `/api/desktop/v1/operations` | device (any plan) | D5 | Upload sales operations (idempotent) |
 | PUT, DELETE | `/api/desktop/v1/push-token` | device (not kitchen) | N3 | The phone's FCM token: [notifications.md](notifications.md#delivery) |
 | GET | `/api/desktop/v1/notifications?after=` | device (not kitchen) | N2 | Staff notifications (waiter calls, bill requests): [notifications.md](notifications.md#delivery) |
-| GET | `/api/desktop/v1/feed?after=` | device | D6 | Applied operations since a sequence number |
+| GET | `/api/desktop/v1/feed?after=` | device (any plan) | D6 | Checks changed since a sequence number |
 
 ### `POST /pair`
 
@@ -187,14 +187,26 @@ POS master data (phase D2, migration `2026_12_04_100000_create_pos_master_data`)
 
 Written only through `LocationAreaService`, `LocationTableService`, `MenuContentService`, `PosStaffService` and `LocationPosSettingsService`; `/app` pages: branch edit (areas, tables, POS settings action), category and item forms (station, VAT), "POS personeli" (`ManagePosStaff`, `PosStaffPolicy`: owners everyone, managers only staff of their own branches; "every branch" staff are owner-only).
 
-## Planned: sales
+## Sales
 
-Phases D5–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
+Phases D5–D6 (built 2026-12-06, requested after "an order from the phone never reached the kitchen screen"). Waiter phones, tills and kitchen displays of a branch share checks through the server; each device keeps working offline and uploads later.
 
-- Money in kuruş everywhere in the API.
-- Sales are an **operation log** (`pos_operations`, client ULIDs, server sequence `seq`), applied in order and idempotently; derived state lives in `pos_checks`, `pos_check_lines`, `pos_payments`, `pos_kitchen_tickets`. Other devices pull `feed?after={seq}`.
-- Staff PINs are PBKDF2-SHA256 hashes with a per-staff salt, sent to paired devices so they can verify offline; a 4-digit PIN is weak by nature, so the hash never leaves authenticated devices and management writes additionally need a server-issued staff token.
-- Sales records are never deleted automatically and kept indefinitely for now; the customer phone is stored encrypted (decided 2026-12-04).
+- **Operation log.** Devices upload what happened, in order: `POST /operations` `{"operations": [{"id": ULID, "type", "at": ISO, "staff_id": public id|null, "payload": {...}}]}` (at most 200) → `{"results": [{"id", "status": "applied"|"rejected", "error"}], "last_seq"}`. `PosOperationService` locks the branch's `pos_location_sync` row for the whole upload, so uploads of a branch apply one after another and sequence numbers commit in order. Each operation runs in a savepoint: a rejected one changes nothing, is logged with its error code and the rest of the batch goes on. An id already stored answers its first result (idempotent). Both routes are `any-plan`: sales data is never lost to a lapsed subscription.
+- **Types** (payload keys; money in kuruş; ids are the client's ULIDs): `check.open` (`check_id`, `kind` dine/take/delivery, `table_id` — required for dine —, `local_no`, `guests`, `service_percent`, `discount_percent`, `customer`, `phone`, `note`, `waiter_id`), `check.update` (any of `guests`, `waiter_id`, `service_percent`, `discount_percent`, `customer`, `phone`, `note`, `kind`), `check.move` (`table_id`), `check.merge` (`into_check_id`, `from_check_id`: lines, payments, voids and tickets move; the other check is cancelled with reason `merged`), `check.cancel` (`reason`; refused with payments), `check.close`, `line.add` (`line_id`, `item_id`, `variant_id`, `name`, `option`, `unit_price`, `qty`, `vat_rate`, `note`, `station`), `line.update` (`qty` not below what was sent, `note` only before sending), `line.remove` (unsent lines only), `line.void` (`qty`, `reason`), `payment.add` (`payment_id`, `method` cash/card/meal, `amount`, `tendered`), `payment.remove`, `kitchen.send` (`ticket_id`, `items: [{line_id, qty}]`, `note`), `ticket.status` (`ticket_id`, `status` new/prep/ready/done; the kitchen may step back), `ticket.served` (= done, from the waiter). A `kitchen` device may only send `ticket.*`.
+- **Errors:** `invalid`, `check_exists`, `check_unknown`, `check_closed`, `check_has_payments`, `table_unknown`, `line_exists`, `line_unknown`, `line_sent`, `line_qty`, `payment_exists`, `payment_unknown`, `ticket_exists`, `ticket_unknown`, `device_forbidden`, `server_error`. Devices drop answered operations and read the server's state again.
+- **Lenient on purpose:** prices, names and VAT are taken from the device and stored as sold (the catalog may have changed since); unknown staff ids (deleted staff, the sample restaurant) are stored as nobody; two checks may be open on one table (devices show the oldest; merge fixes it). Client times further than 5 minutes ahead become the server time.
+- **Feed.** `GET /feed?after={seq}` → `{"last_seq", "more", "checks": [...]}`: every check of the branch whose `seq` is above `after`, each in full (lines, payments, voids, kitchen tickets with items; the customer phone decrypted for the branch's devices), at most 100 per answer (`more`). Without `after`: open checks and those closed in the last 12 hours. The branch sequence is read before the checks and only checks up to it are sent, so continuing from `last_seq` never skips a change. Devices replace their copy of each check, except checks with operations still waiting on that device. Polling: kitchen displays every 2 s, other devices every 5 s, and right after their own operations.
+- **Check numbers** come from the branch counter (`pos_location_sync.next_check_number`); devices show their temporary number until the feed brings the server's.
+- **Order ready** (notifications N6): `ticket.status` → ready creates an `order_ready` notification for the check's waiter (else every waiter of the branch) in the upload's transaction; while the ticket stays ready on an open check, a reminder follows every 3 minutes, at most 3 times (sent from the feed requests, which the kitchen display makes every 2 s; a conditional update lets only one poll send each). A waiter call also goes to the waiter of the table's open check.
+- **Retention:** kept indefinitely (decided 2026-12-04). The customer phone is stored only encrypted on the check; the operation log keeps `***` in its place.
+
+| Table | Notes |
+|---|---|
+| `pos_location_sync` 🔒 | one row per branch: `seq`, `next_check_number`; locked per upload |
+| `pos_checks` 🔒 | `public_id` (client ULID, unique per tenant), `number` (unique per branch), `kind`, `location_table_id` (composite FK, set null), `status`, `guests`, `waiter_pos_staff_id`, `customer_name`, `customer_phone` (encrypted, hidden), `note`, `discount_percent`, `service_percent`, `total` (kuruş, recomputed), `opened_at`, `closed_at`, opened/closed by, `cancel_reason`, `seq` |
+| `pos_check_lines`, `pos_check_voids`, `pos_payments` 🔒 | children of the check (composite FKs); catalog ids kept as text so a deleted item never changes a sale |
+| `pos_kitchen_tickets` 🔒 + `pos_kitchen_ticket_items` | `status` new/prep/ready/done, `sent_at`, `ready_at`, `done_at`, `reminders_sent`, `reminded_at` |
+| `pos_operations` 🔒 | the log: `public_id`, device, staff, `type`, `payload` (jsonb), `occurred_at`, `status`, `error`, `seq` |
 
 ## Tests
 
@@ -206,4 +218,5 @@ Phases D5–D6 in [../desktop-plan.md](../desktop-plan.md). Fixed so far:
 - Master data (`PosMasterDataTest`): VAT and station validation, areas and layout (same-branch only), PIN hashing and confirmation, POS settings menu must be attached, staff page by role, cross-tenant refusals.
 - Staff sessions (`StaffSessionTest`): hashed token, lock after wrong PINs, same answer for unknown/inactive/other-branch staff, manager + till device required, token bound to its device, sign-out / PIN change / deactivation / expiry / device revoke end it, every-branch staff.
 - Management writes (`DesktopManagementTest`): areas and tables of the branch (QR code, layout), other branches' records 404, `max_tables` as `plan_limit`, new categories to the POS menu, items with variants keeping the description, sold-out per branch, shared menus, other tenants never reached, staff rules incl. self-protection, POS settings without the POS menu.
+- Sales (`SalesSyncTest`): an order from a phone reaches the kitchen feed, idempotent uploads, rejected operations change nothing, kitchen-only ticket changes, order ready to the check's waiter and three reminders, waiter calls to the table's waiter, encrypted phone (also not in the log), other tenants never reached, any plan, move/merge, payment removal and kind changes.
 - Catalog (`DesktopCatalogTest`): content, VAT and stations, floor plan, staff and settings, 304/ETag, tenant isolation, plan feature, query budget.

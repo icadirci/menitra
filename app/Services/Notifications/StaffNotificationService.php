@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Services\Notifications;
 
 use App\Enums\DesktopDeviceRole;
+use App\Enums\KitchenTicketStatus;
+use App\Enums\PosCheckStatus;
 use App\Enums\PosStaffRole;
 use App\Enums\StaffNotificationType;
 use App\Jobs\SendStaffPush;
 use App\Models\DesktopDevice;
+use App\Models\PosCheck;
+use App\Models\PosKitchenTicket;
 use App\Models\PosStaffSession;
 use App\Models\StaffNotification;
 use App\Models\WaiterCall;
@@ -36,6 +40,76 @@ final class StaffNotificationService
      * therefore always sent again; devices drop ids they already have.
      */
     public const int LATE_COMMIT_SECONDS = 10;
+
+    /** "Still waiting" reminders while a ticket stays ready (user decision 2026-12-06). */
+    public const int READY_REMINDERS = 3;
+
+    public const int READY_REMINDER_MINUTES = 3;
+
+    /**
+     * The kitchen marked a ticket ready: tell the check's waiter (else every
+     * waiter of the branch). Managers are not told. Runs in the caller's
+     * transaction (PosOperationService); the push goes after commit.
+     */
+    public function notifyOrderReady(PosKitchenTicket $ticket): StaffNotification
+    {
+        $check = PosCheck::query()->select(['id', 'location_table_id', 'waiter_pos_staff_id'])->findOrFail($ticket->pos_check_id);
+
+        $notification = new StaffNotification;
+        $notification->forceFill([
+            'location_id' => $ticket->location_id,
+            'type' => StaffNotificationType::OrderReady,
+            'location_table_id' => $check->location_table_id,
+            'pos_staff_id' => $this->reachable($check->waiter_pos_staff_id === null ? null : (int) $check->waiter_pos_staff_id),
+            'notify_managers' => false,
+            'pos_kitchen_ticket_id' => $ticket->getKey(),
+            'expires_at' => now()->addMinutes(StaffNotificationType::OrderReady->lifetimeMinutes()),
+        ])->save();
+
+        SendStaffPush::dispatch((int) $notification->getKey())->afterCommit();
+
+        return $notification;
+    }
+
+    /**
+     * Tickets of the branch still waiting at the pass: every
+     * READY_REMINDER_MINUTES another "order ready", at most READY_REMINDERS
+     * times, while the check is open. Called from the sales feed, which the
+     * kitchen display polls every 2 seconds; a conditional update makes sure
+     * only one poll sends each reminder.
+     */
+    public function remindReadyTickets(int $locationId): int
+    {
+        $due = now()->subMinutes(self::READY_REMINDER_MINUTES);
+
+        $tickets = PosKitchenTicket::query()
+            ->where('location_id', $locationId)
+            ->where('status', KitchenTicketStatus::Ready)
+            ->where('reminders_sent', '<', self::READY_REMINDERS)
+            ->where(fn (Builder $query) => $query
+                ->where('reminded_at', '<=', $due)
+                ->orWhere(fn (Builder $first) => $first->whereNull('reminded_at')->where('ready_at', '<=', $due)))
+            ->whereHas('check', fn (Builder $check) => $check->where('status', PosCheckStatus::Open))
+            ->limit(20)
+            ->get();
+
+        $sent = 0;
+
+        foreach ($tickets as $ticket) {
+            $won = PosKitchenTicket::query()
+                ->whereKey($ticket->getKey())
+                ->where('status', KitchenTicketStatus::Ready)
+                ->where('reminders_sent', $ticket->reminders_sent)
+                ->update(['reminders_sent' => $ticket->reminders_sent + 1, 'reminded_at' => now()]);
+
+            if ($won === 1) {
+                $this->notifyOrderReady($ticket);
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
 
     public function notifyWaiterCall(WaiterCall $call): StaffNotification
     {
@@ -122,20 +196,26 @@ final class StaffNotificationService
                     $query->orWhere('notify_managers', true);
                 }
             })
-            ->with(['table:id,name', 'staff:id,public_id'])
+            ->with(['table:id,name', 'staff:id,public_id', 'ticket:id,public_id,pos_check_id', 'ticket.check:id,public_id'])
             ->orderBy('id')
             ->limit(self::MAX_BATCH)
             ->get();
     }
 
     /**
-     * The waiter looking after a table: the waiter of its open check. Sales
-     * data arrives with desktop phase D5 (notifications phase N6); until then
-     * nobody is known and the call goes to every waiter of the branch.
+     * The waiter looking after a table: the waiter of its open check (the
+     * oldest one if two devices opened one each).
      */
     private function tableWaiter(int $tableId): ?int
     {
-        return null;
+        $waiter = PosCheck::query()
+            ->where('location_table_id', $tableId)
+            ->where('status', PosCheckStatus::Open)
+            ->whereNotNull('waiter_pos_staff_id')
+            ->orderBy('opened_at')
+            ->value('waiter_pos_staff_id');
+
+        return $waiter === null ? null : (int) $waiter;
     }
 
     private function reachable(?int $staffId): ?int
