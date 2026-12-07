@@ -75,6 +75,7 @@ final class MarketingContent
 
         return $this->restaurantApp = ! $settings->is_public ? null : new RestaurantAppOffer(
             monthly: $settings->money($settings->monthly_amount),
+            additionalBranch: $settings->money($settings->additional_branch_amount),
             extraPos: $settings->money($settings->extra_pos_amount),
             extraWaiter: $settings->money($settings->extra_waiter_amount),
             extraKitchen: $settings->money($settings->extra_kitchen_amount),

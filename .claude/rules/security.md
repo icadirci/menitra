@@ -86,6 +86,7 @@
 - Products, prices and shop settings are super-admin only; platform staff only read orders; fulfilment is super-admin only (`ShopOrderPolicy::manage`), in the order's own tenant context, and audited.
 - `shop_orders.delivery_address` is encrypted and hidden; it never enters mails, logs, Sentry or the audit log. Shown only to the owner and in the `/admin` order details.
 - The registration form's `stands[...]` is visitor input: unknown products and invalid quantities are ignored, and the cart belongs to the tenant of the new user's own membership.
+- The registration form's `restaurant_app[...]` and the `?app=1&branches=…` URL hint are visitor input: quantities only (never amounts), invalid URL values are ignored, form values are validated (0–50), branches are capped at the plan's `max_locations` and the choice is dropped while the add-on isn't public.
 - Product images are stored only through `PlatformMedia` (`platform/shop/`); tracking links must be `https://`.
 
 ## Menitra Desktop API (docs/architecture/desktop-api.md)

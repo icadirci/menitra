@@ -30,6 +30,19 @@ return [
         'included_kitchen_displays' => 'Kitchen / bar displays',
     ],
 
+    'register' => [
+        'title' => 'Restaurant app',
+        'add' => 'Add the till, waiter and kitchen apps',
+        'add_help' => ':pos till, :waiters waiter devices and :kitchen kitchen display included per branch.',
+        'branches' => 'Branches using the app',
+        'extra_pos' => 'Extra till',
+        'extra_waiter' => 'Extra waiter device',
+        'extra_kitchen' => 'Extra kitchen / bar display',
+        'single_branch' => 'The selected plan covers one branch; switch to Multi-Branch for more.',
+        'monthly' => 'App, monthly (VAT included)',
+        'trial_note' => 'During the trial you can pair as many devices as you like. You can change your choice when you pay; if more devices are paired than you choose, we show which ones will be suspended before you pay.',
+    ],
+
     'errors' => [
         'quantity' => 'The quantity must be between :min and :max.',
         'branches_over_plan' => 'Your plan includes at most :max branches.',

@@ -72,6 +72,9 @@
                             </label>
                         @endforeach
                     </fieldset>
+                    @if ($restaurantApp ?? null)
+                        @include('auth.partials.register-restaurant-app')
+                    @endif
                     @if (($standProducts ?? collect())->isNotEmpty())
                         <fieldset class="flex flex-col gap-2.5">
                             <legend class="mb-1 text-[15px] font-semibold text-ink">{{ __('shop.register.title') }}</legend>

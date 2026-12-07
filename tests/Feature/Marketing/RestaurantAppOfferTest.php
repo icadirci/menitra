@@ -76,15 +76,20 @@ class RestaurantAppOfferTest extends TestCase
     public function test_prices_from_admin_reach_the_pages_and_early_access_can_be_switched_off(): void
     {
         $this->plan('starter', 29_900);
-        RestaurantAppSetting::current()->fill(['monthly_amount' => 120_000, 'extra_pos_amount' => 30_000, 'is_early_access' => false])->save();
+        RestaurantAppSetting::current()->fill(['monthly_amount' => 120_000, 'additional_branch_amount' => 90_000, 'extra_pos_amount' => 30_000, 'is_early_access' => false])->save();
 
         $this->get('/fiyatlar')
-            ->assertSee(__('marketing.app_offer.branches_help', ['price' => $this->format(120_000)], 'tr'))
+            ->assertSee(__('marketing.app_offer.branches_help_discount', ['price' => $this->format(120_000), 'additional' => $this->format(90_000)], 'tr'))
             ->assertSee(__('marketing.app_offer.extra_pos_help', ['price' => $this->format(30_000)], 'tr'))
             ->assertDontSee(__('marketing.app_offer.early_note', [], 'tr'));
 
         // Products comparison: cheapest plan + one branch of the app.
         $this->get('/urunler')->assertSee($this->format(29_900 + 120_000), escape: false);
+
+        // Without a discount the help names a single per-branch price.
+        RestaurantAppSetting::current()->fill(['additional_branch_amount' => 120_000])->save();
+        $this->app->forgetInstance(MarketingContent::class);
+        $this->get('/fiyatlar')->assertSee(__('marketing.app_offer.branches_help', ['price' => $this->format(120_000)], 'tr'));
     }
 
     public function test_a_hidden_add_on_disappears_from_every_page(): void

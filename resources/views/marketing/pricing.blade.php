@@ -248,6 +248,9 @@
 
                                 <a
                                     href="{{ route('register', ['plan' => $plan->code]) }}"
+                                    @if ($restaurantApp)
+                                        x-bind:href="app ? @js(route('register', ['plan' => $plan->code, 'app' => 1])) : @js(route('register', ['plan' => $plan->code]))"
+                                    @endif
                                     @class([
                                         'relative inline-flex min-h-[54px] items-center justify-center gap-2 rounded-input px-4 text-center font-semibold no-underline transition-colors focus-visible:outline-none focus-visible:ring-4',
                                         'bg-saffron-500 text-ink shadow-[0_14px_30px_-14px_rgb(231_163_62/0.9)] hover:bg-[#D9932C] hover:text-ink focus-visible:ring-saffron-500/40' => $plan->featured,

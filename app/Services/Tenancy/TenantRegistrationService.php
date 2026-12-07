@@ -12,11 +12,15 @@ use App\Events\TenantRegistered;
 use App\Models\Location;
 use App\Models\Menu;
 use App\Models\Plan;
+use App\Models\RestaurantAppSetting;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\Billing\BillingCalculator;
 use App\Services\Subscription\SubscriptionService;
 use App\Services\Themes\ThemeService;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +43,7 @@ final class TenantRegistrationService
         private readonly TenantContext $context,
         private readonly SubscriptionService $subscriptions,
         private readonly ThemeService $themes,
+        private readonly BillingCalculator $calculator,
     ) {}
 
     /**
@@ -57,6 +62,27 @@ final class TenantRegistrationService
             ?? throw new RuntimeException('The default subscription plan is missing; run the PlanSeeder.');
     }
 
+    /**
+     * The add-on choice is visitor input: dropped while the add-on isn't
+     * offered, branches capped at the plan's max_locations.
+     */
+    public function restaurantAppFor(Plan $plan, ?RestaurantAppSelection $selection): ?RestaurantAppSelection
+    {
+        if ($selection === null || ! RestaurantAppSetting::current()->is_public) {
+            return null;
+        }
+
+        $max = $this->calculator->maxAppBranches($plan);
+
+        if ($max === 0) {
+            return null;
+        }
+
+        return $max !== null && $selection->branches > $max
+            ? RestaurantAppSelection::make($max, $selection->extraPos, $selection->extraWaiter, $selection->extraKitchen)
+            : $selection;
+    }
+
     public function register(
         string $name,
         string $email,
@@ -65,10 +91,12 @@ final class TenantRegistrationService
         string $slug,
         string $locale,
         ?string $planCode = null,
+        ?RestaurantAppSelection $restaurantApp = null,
     ): User {
         $plan = $this->planFor($planCode);
+        $restaurantApp = $this->restaurantAppFor($plan, $restaurantApp);
 
-        return DB::transaction(function () use ($name, $email, $password, $businessName, $slug, $locale, $plan): User {
+        return DB::transaction(function () use ($name, $email, $password, $businessName, $slug, $locale, $plan, $restaurantApp): User {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
@@ -126,6 +154,12 @@ final class TenantRegistrationService
                 $this->themes->createDefaults(MenuTheme::Classic);
 
                 $subscription = $this->subscriptions->startTrial($tenant, $plan);
+
+                // The add-on chosen with the sign-up: what checkout offers first. During the
+                // trial every device can be paired whatever the choice (FeatureGate).
+                if ($restaurantApp !== null) {
+                    $this->subscriptions->setRestaurantApp($subscription, $restaurantApp, RestaurantAppRates::current(), 'registration');
+                }
             } finally {
                 $previous !== null ? $this->context->set($previous) : $this->context->clear();
             }

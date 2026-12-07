@@ -8,7 +8,10 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\RegisteredResponse;
 use App\Models\Plan;
+use App\Services\Billing\BillingCalculator;
+use App\Services\Marketing\MarketingContent;
 use App\Services\Shop\ShopCatalog;
+use App\Support\Billing\RestaurantAppSelection;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -41,8 +44,18 @@ class FortifyServiceProvider extends ServiceProvider
                 ? Plan::query()->selectable()->where('code', $code)->with('translations')->first()
                 : null;
 
+            // ?app=1&branches=…&pos=…&waiter=…&kitchen=… (pricing calculator) preselects the
+            // restaurant app add-on; invalid values are ignored, branches capped at the plan's limit.
+            $restaurantApp = app(MarketingContent::class)->restaurantApp();
+            // The plan the trial would start on (registration falls back to the default plan).
+            $trialPlan = $plan ?? Plan::query()->active()->where('code', config('subscriptions.default_plan'))->first();
+            $maxAppBranches = $restaurantApp !== null && $trialPlan !== null ? app(BillingCalculator::class)->maxAppBranches($trialPlan) : null;
+
             return view('auth.register', [
                 'selectedPlan' => $plan,
+                'restaurantApp' => $restaurantApp,
+                'appSelection' => $restaurantApp !== null ? RestaurantAppSelection::fromQuery($request->query(), $maxAppBranches) : null,
+                'appMaxBranches' => $maxAppBranches,
                 // QR stands offered next to the sign-up (empty while the shop is closed).
                 'standProducts' => app(ShopCatalog::class)->products(),
                 'selectedStand' => $request->query('stand'),

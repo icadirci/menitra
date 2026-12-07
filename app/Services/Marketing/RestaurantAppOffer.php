@@ -8,13 +8,15 @@ use App\Support\Money;
 
 /**
  * Display data of the "Restoran & Kafe Uygulaması" add-on for the marketing
- * pages (from RestaurantAppSetting). Monthly amounts are per branch and
- * KDV-inclusive; a yearly amount is yearlyMonths × the monthly amount.
+ * pages (from RestaurantAppSetting). Monthly amounts are KDV-inclusive:
+ * $monthly is the first branch, $additionalBranch each further one; a yearly
+ * amount is yearlyMonths × the monthly amount.
  */
 final readonly class RestaurantAppOffer
 {
     public function __construct(
         public Money $monthly,
+        public Money $additionalBranch,
         public Money $extraPos,
         public Money $extraWaiter,
         public Money $extraKitchen,
@@ -24,6 +26,14 @@ final readonly class RestaurantAppOffer
         public int $yearlyMonths,
         public bool $earlyAccess,
     ) {}
+
+    /**
+     * Whether further branches are cheaper than the first.
+     */
+    public function hasBranchDiscount(): bool
+    {
+        return $this->additionalBranch->minor < $this->monthly->minor;
+    }
 
     public function yearly(): Money
     {
@@ -41,12 +51,13 @@ final readonly class RestaurantAppOffer
     /**
      * Amounts in minor units for the pricing calculator (Alpine).
      *
-     * @return array{monthly: int, pos: int, waiter: int, kitchen: int, yearlyMonths: int}
+     * @return array{monthly: int, additional: int, pos: int, waiter: int, kitchen: int, yearlyMonths: int}
      */
     public function calculatorAmounts(): array
     {
         return [
             'monthly' => $this->monthly->minor,
+            'additional' => $this->additionalBranch->minor,
             'pos' => $this->extraPos->minor,
             'waiter' => $this->extraWaiter->minor,
             'kitchen' => $this->extraKitchen->minor,

@@ -2,7 +2,8 @@
     Restaurant app promo + price calculator on the pricing page. Needs $plans,
     $restaurantApp (RestaurantAppOffer) and $calculator (PricingController) and
     runs inside the page's x-data scope (yearly, app) and uses its $hasYearly. Display only: amounts are
-    in minor units and nothing is submitted; billing is decided on the server.
+    in minor units; "start" carries the chosen quantities (never amounts) to /register, and the server
+    prices them again (BillingCalculator).
 --}}
 @php
     use App\Support\MarketingUrl;
@@ -13,7 +14,9 @@
         'kitchen' => $restaurantApp->includedKitchen,
     ];
     $steppers = [
-        ['key' => 'branches', 'min' => 1, 'label' => __('marketing.app_offer.branches'), 'help' => __('marketing.app_offer.branches_help', ['price' => $restaurantApp->monthly->format(omitZeroFraction: true)])],
+        ['key' => 'branches', 'min' => 1, 'label' => __('marketing.app_offer.branches'), 'help' => $restaurantApp->hasBranchDiscount()
+            ? __('marketing.app_offer.branches_help_discount', ['price' => $restaurantApp->monthly->format(omitZeroFraction: true), 'additional' => $restaurantApp->additionalBranch->format(omitZeroFraction: true)])
+            : __('marketing.app_offer.branches_help', ['price' => $restaurantApp->monthly->format(omitZeroFraction: true)])],
         ['key' => 'pos', 'min' => 0, 'label' => __('marketing.app_offer.extra_pos'), 'help' => __('marketing.app_offer.extra_pos_help', ['price' => $restaurantApp->extraPos->format(omitZeroFraction: true)])],
         ['key' => 'waiter', 'min' => 0, 'label' => __('marketing.app_offer.extra_waiter'), 'help' => __('marketing.app_offer.extra_waiter_help', ['price' => $restaurantApp->extraWaiter->format(omitZeroFraction: true)])],
         ['key' => 'kitchen', 'min' => 0, 'label' => __('marketing.app_offer.extra_kitchen'), 'help' => __('marketing.app_offer.extra_kitchen_help', ['price' => $restaurantApp->extraKitchen->format(omitZeroFraction: true)])],
@@ -70,7 +73,8 @@
             planBase(y) { const p = this.plan(); return y ? p.yearly : p.monthly },
             branchCost(y) { const p = this.plan(); return this.extraBranches() * ((y ? p.extraYearly : p.extraMonthly) ?? 0) },
             period(y, monthly) { return y ? monthly * this.rates.yearlyMonths : monthly },
-            appCost(y) { return this.period(y, this.branches * this.rates.monthly) },
+            appCost(y) { return this.period(y, this.rates.monthly + (this.branches - 1) * this.rates.additional) },
+            registerUrl() { return @js(route('register')) + '?' + new URLSearchParams({ plan: this.code, app: '1', branches: Math.min(this.branches, this.plan().maxLocations ?? 50), pos: this.pos, waiter: this.waiter, kitchen: this.kitchen }) },
             extraCost(y, key) { return this.period(y, this[key] * this.rates[key]) },
             total(y) { return this.planBase(y) + this.branchCost(y) + this.appCost(y) + ['pos', 'waiter', 'kitchen'].reduce((sum, key) => sum + this.extraCost(y, key), 0) },
             perMonth(y) { return y ? Math.round(this.total(y) / 12) : this.total(y) },
@@ -175,7 +179,7 @@
             <div class="flex flex-col gap-2.5">
                 <a
                     href="{{ route('register') }}"
-                    x-bind:href="@js(route('register')) + '?plan=' + encodeURIComponent(code)"
+                    x-bind:href="registerUrl()"
                     class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40"
                 >{{ __('marketing.app_offer.cta_start') }}</a>
                 <a href="{{ $demoUrl }}" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input border border-white/20 px-4 font-semibold text-paper no-underline hover:border-saffron-500 hover:text-saffron-500">{{ __('marketing.app_offer.cta_talk') }}</a>

@@ -30,6 +30,19 @@ return [
         'included_kitchen_displays' => 'Mutfak / bar ekranı',
     ],
 
+    'register' => [
+        'title' => 'Restoran uygulaması',
+        'add' => 'Kasa, garson ve mutfak uygulamasını ekle',
+        'add_help' => 'Şube başına :pos kasa, :waiters garson cihazı ve :kitchen mutfak ekranı dahil.',
+        'branches' => 'Uygulamanın kullanılacağı şube sayısı',
+        'extra_pos' => 'Ek kasa',
+        'extra_waiter' => 'Ek garson cihazı',
+        'extra_kitchen' => 'Ek mutfak / bar ekranı',
+        'single_branch' => 'Seçtiğin paket tek şube içindir; daha fazla şube için Çoklu Şube paketine geçebilirsin.',
+        'monthly' => 'Uygulama, aylık (KDV dahil)',
+        'trial_note' => 'Deneme süresince istediğin kadar cihaz bağlayabilirsin. Ödeme yaparken seçimini değiştirebilirsin; seçtiğinden fazla cihaz varsa hangilerinin askıya alınacağını ödemeden önce gösteririz.',
+    ],
+
     'errors' => [
         'quantity' => 'Adet :min ile :max arasında olmalı.',
         'branches_over_plan' => 'Paketiniz en fazla :max şube içeriyor.',
