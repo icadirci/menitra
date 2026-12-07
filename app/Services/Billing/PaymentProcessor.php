@@ -13,10 +13,12 @@ use App\Exceptions\PaymentGatewayException;
 use App\Filament\App\Pages\ViewReceipt;
 use App\Mail\PaymentReceiptMail;
 use App\Models\Payment;
+use App\Models\PaymentRestaurantApp;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\ShopOrder;
 use App\Models\Subscription;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
 use App\Services\Shop\ShopOrderService;
 use App\Services\Subscription\SubscriptionService;
@@ -28,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Applies the provider's verified result of a checkout
@@ -43,6 +46,11 @@ use Illuminate\Validation\ValidationException;
  * - active                  → renew(), period from the current period end (an extension)
  * - a shop order's payment → no subscription change; ShopOrderService::markPaid()
  * - an upgrade payment      → upgrade(): the plan changes at once, the period stays
+ *
+ * The restaurant app add-on follows what the payment bought
+ * (payment_restaurant_apps, at the rates stored there): set at once on an
+ * activation, a resubscription or an upgrade; on an extension a smaller
+ * add-on is scheduled for the end of the running segment.
  *
  * Bank transfers never reach the provider: approveBankTransfer() applies them
  * the same way once a super admin confirmed the money (closeBankTransfer()
@@ -181,6 +189,8 @@ class PaymentProcessor
         [$subscription, $kind, $startsAt, $endsAt] = $payment->isUpgrade()
             ? $this->applyUpgrade($plan, $price, $payment)
             : $this->applyToSubscription($tenant, $plan, $price, $payment, (string) ($providerPaymentId ?? $payment->transfer_reference));
+
+        $this->applyRestaurantApp($subscription, $payment, $kind);
 
         $now = CarbonImmutable::now();
 
@@ -322,6 +332,46 @@ class PaymentProcessor
         ]);
 
         return [$live ?? Subscription::query()->latest('id')->firstOrFail(), PaymentKind::Upgrade, $startsAt, $endsAt];
+    }
+
+    /**
+     * The add-on as the payment bought it. An upgrade paid without a running
+     * subscription (logged for a refund above) changes nothing.
+     */
+    private function applyRestaurantApp(Subscription $subscription, Payment $payment, PaymentKind $kind): void
+    {
+        // Like applyUpgrade(): an upgrade applies only to a paid period (running, or ended into grace).
+        if (! $subscription->isLive() || ($kind === PaymentKind::Upgrade
+            && ! in_array($subscription->status, [SubscriptionStatus::Active, SubscriptionStatus::Grace, SubscriptionStatus::PastDue], true))) {
+            return;
+        }
+
+        $bought = PaymentRestaurantApp::query()->where('payment_id', $payment->getKey())->first();
+        $selection = $bought?->selection();
+
+        if ($kind !== PaymentKind::Renewal) {
+            $this->subscriptions->setRestaurantApp($subscription, $selection, $bought?->rates(), $kind->value);
+
+            return;
+        }
+
+        // An extension: the next segment's add-on; a decrease waits for the running segment's end.
+        $current = SubscriptionRestaurantApp::query()->where('subscription_id', $subscription->getKey())->exists();
+
+        try {
+            if ($current) {
+                $this->subscriptions->scheduleRestaurantAppChange($subscription, $selection);
+            } elseif ($selection !== null) {
+                throw new InvalidArgumentException('A new add-on is an upgrade, not an extension.');
+            }
+        } catch (InvalidArgumentException $exception) {
+            // Started as a renewal, paid after the add-on changed: the period is extended, the add-on stays.
+            Log::warning('Renewal paid for a different restaurant app add-on; the add-on was kept.', [
+                'payment' => $payment->public_id,
+                'tenant_id' => $payment->tenant_id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function fail(Payment $payment, string $code, ?string $message): void

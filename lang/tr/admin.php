@@ -96,6 +96,8 @@ return [
         'plan_changed' => 'Paket değişti',
         'reactivated' => 'Yeniden etkinleştirildi',
         'complimentary_started' => 'Ücretsiz abonelik başladı',
+        'restaurant_app_changed' => 'Restoran uygulaması değişti',
+        'restaurant_app_change_scheduled' => 'Restoran uygulaması değişikliği planlandı',
     ],
 
     'users' => [

@@ -32,6 +32,7 @@ class SubscriptionRestaurantApp extends Model
             'pending_extra_pos' => 'integer',
             'pending_extra_waiter' => 'integer',
             'pending_extra_kitchen' => 'integer',
+            'pending_effective_at' => 'immutable_datetime',
         ];
     }
 

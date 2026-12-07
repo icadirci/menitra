@@ -7,19 +7,25 @@ namespace App\Services\Billing;
 use App\Enums\BillingInterval;
 use App\Enums\PaymentKind;
 use App\Enums\PaymentStatus;
+use App\Enums\PlanFeature;
 use App\Exceptions\CheckoutNotAllowedException;
 use App\Models\Location;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Subscription;
+use App\Models\SubscriptionRestaurantApp;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 
 /**
  * The only place a period's amount is computed. Branches are counted like
  * FeatureGate counts max_locations (every non-deleted branch of the tenant
- * in TenantContext).
+ * in TenantContext). The restaurant app add-on is priced at the current
+ * rates (restaurant_app_settings) for new payments; what a subscription
+ * already bought keeps its copied rates (SubscriptionRestaurantApp).
  */
 class BillingCalculator
 {
@@ -34,11 +40,24 @@ class BillingCalculator
      *
      * @throws CheckoutNotAllowedException when the plan has no active price for the interval
      */
-    public function quote(Plan $plan, BillingInterval $interval, int $periods = 1): BillingQuote
+    public function quote(Plan $plan, BillingInterval $interval, int $periods = 1, ?RestaurantAppSelection $app = null): BillingQuote
     {
         $periods = max(1, $periods);
+        $key = $plan->getKey().'|'.$interval->value.'|'.$periods.'|'.($app !== null ? implode(',', $app->toArray()) : '-');
 
-        return $this->quotes[$plan->getKey().'|'.$interval->value.'|'.$periods] ??= $this->computeQuote($plan, $interval, $periods);
+        return $this->quotes[$key] ??= $this->computeQuote($plan, $interval, $periods, $app);
+    }
+
+    /**
+     * The most branches the add-on may cover on $plan: its max_locations
+     * limit (null = unlimited).
+     */
+    public function maxAppBranches(Plan $plan): ?int
+    {
+        $plan->loadMissing('limits');
+        $limit = $plan->limits->first(fn ($limit): bool => $limit->feature === PlanFeature::MaxLocations);
+
+        return $limit === null ? 0 : $limit->limit_value;
     }
 
     /**
@@ -60,19 +79,19 @@ class BillingCalculator
     }
 
     /**
-     * Upgrading the active subscription to $plan for all of its remaining
-     * prepaid time. The rate is one period ("unit") of the running interval:
+     * Upgrading the active subscription to $plan (and the restaurant app
+     * add-on to $app, null = none) for all of its remaining prepaid time. The rate is one period ("unit") of the running interval:
      * the current segment's length divided by the periods its payment covered
      * (a renewal during an active period stacks a segment that starts at the
      * previous end, so the remaining time may exceed one segment).
      *
      * @throws CheckoutNotAllowedException when $plan has no price in the period's interval
      */
-    public function upgradeQuote(Subscription $subscription, Plan $plan, ?CarbonImmutable $now = null): UpgradeQuote
+    public function upgradeQuote(Subscription $subscription, Plan $plan, ?RestaurantAppSelection $app = null, ?CarbonImmutable $now = null): UpgradeQuote
     {
         $now ??= CarbonImmutable::now();
         $interval = $this->intervalOf($subscription);
-        $full = $this->quote($plan, $interval);
+        $full = $this->quote($plan, $interval, 1, $app);
         $endsAt = $subscription->current_period_ends_at ?? throw CheckoutNotAllowedException::because('not_allowed');
         [$paidPerUnit, $units] = $this->paidForPeriod($subscription, $interval);
         $startsAt = $subscription->current_period_starts_at ?? $endsAt->subMonthsNoOverflow($interval->months() * $units);
@@ -96,16 +115,19 @@ class BillingCalculator
     }
 
     /**
-     * The value of one period of the running segment on the current plan and
-     * how many periods the segment covers: what was actually paid for it on
-     * this plan per period (extra branches included), else the plan's list
-     * price (after an earlier upgrade, or a period not paid in the app).
+     * The value of one period of the running segment in its current
+     * configuration and how many periods the segment covers: what was
+     * actually paid for it per period (extra branches and add-on included)
+     * while the plan and the add-on are still what that payment bought; else
+     * the plan's list price plus the add-on at the rates it was bought at
+     * (after an earlier upgrade, or a period not paid in the app).
      *
      * @return array{int, int} [value per period in kuruş, periods in the segment]
      */
     private function paidForPeriod(Subscription $subscription, BillingInterval $interval): array
     {
         $payment = Payment::query()
+            ->with('restaurantApp')
             ->where('subscription_id', $subscription->getKey())
             ->where('status', PaymentStatus::Succeeded)
             ->where(fn ($query) => $query->whereNull('kind')->orWhere('kind', '!=', PaymentKind::Upgrade))
@@ -114,17 +136,27 @@ class BillingCalculator
             ->first();
 
         $units = max(1, (int) ($payment?->period_count ?? 1));
+        $current = SubscriptionRestaurantApp::query()->where('subscription_id', $subscription->getKey())->first();
 
-        if ($payment !== null && (int) $payment->plan_id === (int) $subscription->plan_id) {
+        if ($payment !== null
+            && (int) $payment->plan_id === (int) $subscription->plan_id
+            && self::sameSelection($payment->restaurantApp?->selection(), $current?->selection())) {
             return [intdiv($payment->amount, $units), $units];
         }
 
         $plan = Plan::query()->with('prices')->find($subscription->plan_id);
+        $planValue = $plan?->priceFor($interval) !== null ? $this->quote($plan, $interval)->total->minor : 0;
+        $appValue = $current !== null ? $current->rates()->amount($current->selection(), $interval) : 0;
 
-        return [$plan?->priceFor($interval) !== null ? $this->quote($plan, $interval)->total->minor : 0, $units];
+        return [$planValue + $appValue, $units];
     }
 
-    private function computeQuote(Plan $plan, BillingInterval $interval, int $periods): BillingQuote
+    private static function sameSelection(?RestaurantAppSelection $a, ?RestaurantAppSelection $b): bool
+    {
+        return $a === null || $b === null ? $a === $b : $a->equals($b);
+    }
+
+    private function computeQuote(Plan $plan, BillingInterval $interval, int $periods, ?RestaurantAppSelection $app): BillingQuote
     {
         $plan->loadMissing('prices');
         $price = $plan->priceFor($interval) ?? throw CheckoutNotAllowedException::because('no_price');
@@ -137,6 +169,11 @@ class BillingCalculator
         $base = $price->amount * $periods;
         $extra = $extraLocations * (int) $price->extra_location_amount * $periods;
 
+        $rates = $app !== null ? RestaurantAppRates::current() : null;
+        $factor = $rates !== null ? $rates->multiplier($interval) * $periods : 0;
+        $appBranches = $rates !== null ? $rates->branchesMonthly($app->branches) * $factor : 0;
+        $appDevices = $rates !== null ? $rates->extraDevicesMonthly($app) * $factor : 0;
+
         return new BillingQuote(
             plan: $plan,
             price: $price,
@@ -144,8 +181,12 @@ class BillingCalculator
             extraLocations: $extraLocations,
             base: Money::fromMinor($base, $price->currency),
             extra: Money::fromMinor($extra, $price->currency),
-            total: Money::fromMinor($base + $extra, $price->currency),
+            total: Money::fromMinor($base + $extra + $appBranches + $appDevices, $price->currency),
             periods: $periods,
+            app: $app,
+            appRates: $rates,
+            appBranches: $rates !== null ? Money::fromMinor($appBranches, $price->currency) : null,
+            appDevices: $rates !== null ? Money::fromMinor($appDevices, $price->currency) : null,
         );
     }
 }

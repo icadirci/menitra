@@ -89,7 +89,7 @@ class RestaurantAppSchemaTest extends TestCase
         $tenant = $this->subscribedTenant('deniz');
         $app = $this->addOn($tenant);
 
-        DB::table('subscription_restaurant_apps')->where('id', $app->getKey())->update(['pending_branches' => 0, 'pending_extra_pos' => 0, 'pending_extra_waiter' => 0, 'pending_extra_kitchen' => 0]);
+        DB::table('subscription_restaurant_apps')->where('id', $app->getKey())->update(['pending_branches' => 0, 'pending_extra_pos' => 0, 'pending_extra_waiter' => 0, 'pending_extra_kitchen' => 0, 'pending_effective_at' => now()]);
         $fresh = $this->inTenant($tenant, fn () => SubscriptionRestaurantApp::query()->findOrFail($app->getKey()));
         $this->assertTrue($fresh->isPendingRemoval());
         $this->assertNull($fresh->pendingSelection());

@@ -96,6 +96,8 @@ return [
         'plan_changed' => 'Plan changed',
         'reactivated' => 'Reactivated',
         'complimentary_started' => 'Complimentary subscription started',
+        'restaurant_app_changed' => 'Restaurant app changed',
+        'restaurant_app_change_scheduled' => 'Restaurant app change scheduled',
     ],
 
     'users' => [

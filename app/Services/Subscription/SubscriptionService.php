@@ -8,11 +8,15 @@ use App\Enums\SubscriptionEventType;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\CrossTenantWriteException;
 use App\Exceptions\InvalidSubscriptionTransitionException;
+use App\Models\Location;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -41,6 +45,14 @@ use InvalidArgumentException;
 class SubscriptionService
 {
     private const array PAID = [SubscriptionStatus::Active, SubscriptionStatus::PastDue];
+
+    private const array NO_PENDING_APP_CHANGE = [
+        'pending_branches' => null,
+        'pending_extra_pos' => null,
+        'pending_extra_waiter' => null,
+        'pending_extra_kitchen' => null,
+        'pending_effective_at' => null,
+    ];
 
     public function __construct(private readonly TenantContext $context) {}
 
@@ -314,6 +326,110 @@ class SubscriptionService
     }
 
     /**
+     * Sets the restaurant app add-on of the live subscription at once (a
+     * trial choice, a paid activation or upgrade); null removes it. $rates
+     * is the copy the add-on keeps (what was paid, or the current rates for
+     * a trial choice). A pending period-end change is dropped. Covered
+     * branches are kept while they fit and filled up with the tenant's other
+     * branches (the default branch first). The same configuration again is
+     * a no-op.
+     */
+    public function setRestaurantApp(Subscription $subscription, ?RestaurantAppSelection $selection, ?RestaurantAppRates $rates, string $reason): Subscription
+    {
+        if ($selection !== null && $rates === null) {
+            throw new InvalidArgumentException('An add-on needs the rates it was bought at.');
+        }
+
+        return $this->transition($subscription, function (Subscription $locked, CarbonImmutable $now) use ($selection, $rates, $reason): void {
+            if (! $locked->isLive()) {
+                throw InvalidSubscriptionTransitionException::from($locked->status);
+            }
+
+            $app = SubscriptionRestaurantApp::query()->where('subscription_id', $locked->getKey())->lockForUpdate()->first();
+            $from = $app?->selection();
+
+            if ($selection === null) {
+                if ($app === null) {
+                    return;
+                }
+
+                $app->delete();
+                $this->record($locked, SubscriptionEventType::RestaurantAppChanged, $locked->status, $locked->status, $now, [
+                    'from' => $from?->toArray(),
+                    'to' => null,
+                    'reason' => $reason,
+                ]);
+
+                return;
+            }
+
+            if ($app !== null && $from->equals($selection) && $app->rates() == $rates && ! $app->hasPendingChange()) {
+                return;
+            }
+
+            $app ??= (new SubscriptionRestaurantApp)->forceFill(['subscription_id' => $locked->getKey()]);
+            $app->fillConfiguration($selection, $rates)->forceFill(self::NO_PENDING_APP_CHANGE)->save();
+            $this->syncCoveredLocations($app);
+
+            $this->record($locked, SubscriptionEventType::RestaurantAppChanged, $locked->status, $locked->status, $now, [
+                'from' => $from?->toArray(),
+                'to' => $selection->toArray(),
+                'reason' => $reason,
+            ]);
+        });
+    }
+
+    /**
+     * A decrease or removal (null) of the add-on that applies at the period
+     * end (decided 2026-12-07: no mid-period decreases, no refunds). The
+     * current configuration again clears a pending change. An increase is
+     * never scheduled: it is a prorated upgrade payment.
+     */
+    public function scheduleRestaurantAppChange(Subscription $subscription, ?RestaurantAppSelection $selection): Subscription
+    {
+        return $this->transition($subscription, function (Subscription $locked, CarbonImmutable $now) use ($selection): void {
+            // Only a paid period has an end to wait for; without one the add-on is simply set.
+            if (! in_array($locked->status, self::PAID, true) || $locked->current_period_ends_at === null || $locked->isComplimentary()) {
+                throw InvalidSubscriptionTransitionException::from($locked->status);
+            }
+
+            $app = SubscriptionRestaurantApp::query()->where('subscription_id', $locked->getKey())->lockForUpdate()->first()
+                ?? throw new InvalidArgumentException('There is no add-on to change.');
+            // A renewal stacks the next segment from the current end, so the running segment ends
+            // where the stacked one starts.
+            $effectiveAt = $locked->current_period_starts_at?->isAfter($now) === true ? $locked->current_period_starts_at : $locked->current_period_ends_at;
+            $current = $app->selection();
+
+            if ($selection !== null && ($selection->branches > $current->branches
+                || $selection->extraPos > $current->extraPos
+                || $selection->extraWaiter > $current->extraWaiter
+                || $selection->extraKitchen > $current->extraKitchen)) {
+                throw new InvalidArgumentException('Only decreases wait for the period end.');
+            }
+
+            $pending = $selection === null
+                ? ['pending_branches' => 0, 'pending_extra_pos' => 0, 'pending_extra_waiter' => 0, 'pending_extra_kitchen' => 0, 'pending_effective_at' => $effectiveAt]
+                : ($selection->equals($current)
+                    ? self::NO_PENDING_APP_CHANGE
+                    : ['pending_branches' => $selection->branches, 'pending_extra_pos' => $selection->extraPos, 'pending_extra_waiter' => $selection->extraWaiter, 'pending_extra_kitchen' => $selection->extraKitchen, 'pending_effective_at' => $effectiveAt]);
+
+            $app->forceFill($pending);
+
+            if (! $app->isDirty()) {
+                return;
+            }
+
+            $app->save();
+            $this->record($locked, SubscriptionEventType::RestaurantAppChangeScheduled, $locked->status, $locked->status, $now, [
+                'from' => $current->toArray(),
+                // null = removal; equal to `from` = a pending change was withdrawn.
+                'to' => $selection?->toArray(),
+                'effective_at' => $app->pending_effective_at?->toIso8601String(),
+            ]);
+        });
+    }
+
+    /**
      * A failed renewal payment while the period is still running.
      */
     public function markPastDue(Subscription $subscription): Subscription
@@ -463,6 +579,28 @@ class SubscriptionService
         $subscription->setRawAttributes($locked->getAttributes(), true);
 
         return $subscription;
+    }
+
+    /**
+     * Keeps the covered branches that still exist while they fit and fills
+     * the rest with the tenant's other branches, the default branch first.
+     */
+    private function syncCoveredLocations(SubscriptionRestaurantApp $app): void
+    {
+        $keep = array_slice($app->locations()->orderBy('locations.id')->pluck('locations.id')->all(), 0, $app->branches);
+        $missing = $app->branches - count($keep);
+
+        if ($missing > 0) {
+            $keep = [...$keep, ...Location::query()
+                ->whereNotIn('id', $keep)
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->limit($missing)
+                ->pluck('id')
+                ->all()];
+        }
+
+        $app->locations()->sync($keep);
     }
 
     /**

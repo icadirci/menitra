@@ -15,15 +15,19 @@ use App\Exceptions\CrossTenantWriteException;
 use App\Exceptions\PaymentGatewayException;
 use App\Filament\App\Pages\BankTransferPayment;
 use App\Models\Payment;
+use App\Models\PaymentRestaurantApp;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Billing\CheckoutLine;
 use App\Support\Billing\CheckoutRequest;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -159,11 +163,104 @@ class CheckoutService
     }
 
     /**
-     * Whether paying for $plan now is a prorated upgrade of the running period.
+     * Whether paying for $plan (and the add-on $app; null = keep it) now is a
+     * prorated upgrade of the running period: a different plan, or more of
+     * the restaurant app add-on than the period has.
      */
-    public function isUpgrade(CheckoutEligibility $eligibility, Plan $plan): bool
+    public function isUpgrade(CheckoutEligibility $eligibility, Plan $plan, ?RestaurantAppSelection $app = null): bool
     {
-        return $eligibility->isActivePeriod() && ! $plan->is($eligibility->subscription?->plan);
+        return $eligibility->isActivePeriod()
+            && (! $plan->is($eligibility->subscription?->plan) || $this->isAppIncrease($this->currentRestaurantApp($eligibility), $app));
+    }
+
+    /**
+     * The add-on the live subscription has now.
+     */
+    public function currentRestaurantApp(CheckoutEligibility $eligibility): ?RestaurantAppSelection
+    {
+        return $this->restaurantAppRow($eligibility)?->selection();
+    }
+
+    /**
+     * The add-on of the next period: a scheduled decrease (null = removal),
+     * else the current one. A renewal is priced with it.
+     */
+    public function nextRestaurantApp(CheckoutEligibility $eligibility): ?RestaurantAppSelection
+    {
+        $row = $this->restaurantAppRow($eligibility);
+
+        if ($row === null) {
+            return null;
+        }
+
+        return $row->hasPendingChange() ? $row->pendingSelection() : $row->selection();
+    }
+
+    /**
+     * What the payment will buy of the add-on. Without a paid period the
+     * owner's choice as given (null = none). During one, null keeps the
+     * add-on (the next period's for an extension, the current one for a plan
+     * upgrade); more than the current add-on is an upgrade; anything smaller
+     * is refused, because decreases wait for the period end.
+     *
+     * @throws CheckoutNotAllowedException
+     */
+    public function targetRestaurantApp(CheckoutEligibility $eligibility, Plan $plan, ?RestaurantAppSelection $requested): ?RestaurantAppSelection
+    {
+        if (! $eligibility->isActivePeriod()) {
+            return $requested;
+        }
+
+        $current = $this->currentRestaurantApp($eligibility);
+        $next = $this->nextRestaurantApp($eligibility);
+        $planChanges = ! $plan->is($eligibility->subscription?->plan);
+
+        if ($requested === null) {
+            return $planChanges ? $current : $next;
+        }
+
+        if (self::sameSelection($requested, $current) || (! $planChanges && self::sameSelection($requested, $next))) {
+            return $requested;
+        }
+
+        if ($this->isAppIncrease($current, $requested)) {
+            return $requested;
+        }
+
+        throw CheckoutNotAllowedException::because('restaurant_app_decrease');
+    }
+
+    /**
+     * Every quantity at least the current one and one of them more (or a
+     * new add-on).
+     */
+    private function isAppIncrease(?RestaurantAppSelection $current, ?RestaurantAppSelection $target): bool
+    {
+        if ($target === null) {
+            return false;
+        }
+
+        if ($current === null) {
+            return true;
+        }
+
+        $current = $current->toArray();
+        $target = $target->toArray();
+        $notLower = collect($target)->every(fn (int $value, string $key): bool => $value >= $current[$key]);
+
+        return $notLower && $target !== $current;
+    }
+
+    private static function sameSelection(?RestaurantAppSelection $a, ?RestaurantAppSelection $b): bool
+    {
+        return $a === null || $b === null ? $a === $b : $a->equals($b);
+    }
+
+    private function restaurantAppRow(CheckoutEligibility $eligibility): ?SubscriptionRestaurantApp
+    {
+        $subscription = $eligibility->subscription;
+
+        return $subscription === null ? null : SubscriptionRestaurantApp::query()->where('subscription_id', $subscription->getKey())->first();
     }
 
     /**
@@ -192,11 +289,12 @@ class CheckoutService
 
     /**
      * @param  int  $periods  periods of $interval to pay for at once (yearly: up to maxPeriods(); monthly and upgrades: 1)
+     * @param  RestaurantAppSelection|null  $restaurantApp  quantities only (never amounts): see targetRestaurantApp()
      * @return string the provider's payment page URL, or the bank transfer page
      *
      * @throws AuthorizationException|CheckoutNotAllowedException
      */
-    public function start(Tenant $tenant, User $user, Plan $plan, BillingInterval $interval, string $ip, string $locale, int $periods = 1, PaymentMethod $method = PaymentMethod::Card): string
+    public function start(Tenant $tenant, User $user, Plan $plan, BillingInterval $interval, string $ip, string $locale, int $periods = 1, PaymentMethod $method = PaymentMethod::Card, ?RestaurantAppSelection $restaurantApp = null): string
     {
         $this->ensureCurrentTenant($tenant);
 
@@ -208,14 +306,23 @@ class CheckoutService
         $this->bankTransfers->ensureNoneOpen(shop: false);
 
         $eligibility = $this->eligibility();
+        $restaurantApp = $this->targetRestaurantApp($eligibility, $plan, $restaurantApp);
+        $maxAppBranches = $this->calculator->maxAppBranches($plan);
 
-        if (! $eligibility->canPayAnything()) {
+        if ($restaurantApp !== null && $maxAppBranches !== null && $restaurantApp->branches > $maxAppBranches) {
+            throw CheckoutNotAllowedException::because('restaurant_app_branches', ['max' => $maxAppBranches]);
+        }
+
+        // More of the add-on on the current plan is an upgrade even when the period can't be extended.
+        $appOnlyUpgrade = $eligibility->isActivePeriod() && $plan->is($eligibility->subscription?->plan) && $this->isUpgrade($eligibility, $plan, $restaurantApp);
+
+        if (! $eligibility->canPayAnything() && ! $appOnlyUpgrade) {
             throw CheckoutNotAllowedException::because($eligibility->reason ?? 'not_allowed', [
                 'date' => $eligibility->opensAt?->setTimezone('Europe/Istanbul')->locale($locale)->isoFormat('LL'),
             ]);
         }
 
-        if (! collect($this->payablePlans($eligibility))->contains(fn (Plan $payable): bool => $payable->is($plan))) {
+        if (! $appOnlyUpgrade && ! collect($this->payablePlans($eligibility))->contains(fn (Plan $payable): bool => $payable->is($plan))) {
             throw CheckoutNotAllowedException::because($eligibility->isActivePeriod() && ! $eligibility->allowed && $plan->is($eligibility->subscription?->plan)
                 ? 'prepaid_limit'
                 : 'plan_not_allowed', [
@@ -224,7 +331,7 @@ class CheckoutService
         }
 
         // An upgrade keeps the running period's interval and covers the remaining time; a renewal may switch it.
-        $upgrade = $this->isUpgrade($eligibility, $plan) ? $this->calculator->upgradeQuote($eligibility->subscription, $plan) : null;
+        $upgrade = $this->isUpgrade($eligibility, $plan, $restaurantApp) ? $this->calculator->upgradeQuote($eligibility->subscription, $plan, $restaurantApp) : null;
         $interval = $upgrade?->interval ?? $interval;
 
         if ($upgrade !== null) {
@@ -241,38 +348,10 @@ class CheckoutService
             throw CheckoutNotAllowedException::because('too_many_attempts');
         }
 
-        $quote = $this->calculator->quote($plan, $interval, $periods);
+        $quote = $upgrade?->full ?? $this->calculator->quote($plan, $interval, $periods, $restaurantApp);
         $bankTransfer = $method === PaymentMethod::BankTransfer;
 
-        $payment = new Payment;
-        $payment->forceFill([
-            'plan_id' => $plan->getKey(),
-            'plan_price_id' => $quote->price->getKey(),
-            'user_id' => $user->getKey(),
-            'interval' => $interval,
-            'period_count' => $periods,
-            'status' => PaymentStatus::Pending,
-            'currency' => $quote->total->currency,
-            'provider' => $bankTransfer ? PaymentMethod::BANK_TRANSFER_PROVIDER : $this->gateway->name(),
-            'transfer_reference' => $bankTransfer ? $this->bankTransfers->newReference() : null,
-            'billing_details' => $profile->snapshot(),
-            ...($upgrade === null ? [
-                'base_amount' => $quote->base->minor,
-                'extra_locations' => $quote->extraLocations,
-                'extra_location_amount' => $quote->extraLocations > 0 ? $quote->price->extra_location_amount : null,
-                'amount' => $quote->total->minor,
-            ] : [
-                // The new plan for the remaining days (branches included) minus the credit.
-                'kind' => PaymentKind::Upgrade,
-                'base_amount' => $upgrade->charge->minor,
-                'extra_locations' => 0,
-                'credit_amount' => $upgrade->credit->minor,
-                'prorated_days' => $upgrade->remainingDays,
-                'amount' => $upgrade->total->minor,
-                'period_starts_at' => CarbonImmutable::now(),
-                'period_ends_at' => $upgrade->periodEndsAt,
-            ]),
-        ])->save();
+        $payment = DB::transaction(fn (): Payment => $this->createPayment($plan, $user, $interval, $periods, $profile->snapshot(), $quote, $upgrade, $bankTransfer));
 
         // The owner transfers the amount; a super admin applies it once the money arrived.
         if ($bankTransfer) {
@@ -301,6 +380,54 @@ class CheckoutService
         return $session->paymentPageUrl;
     }
 
+    /**
+     * The pending payment and what it buys of the add-on, both computed here.
+     *
+     * @param  array<string, mixed>  $billingDetails
+     */
+    private function createPayment(Plan $plan, User $user, BillingInterval $interval, int $periods, array $billingDetails, BillingQuote $quote, ?UpgradeQuote $upgrade, bool $bankTransfer): Payment
+    {
+        $payment = new Payment;
+        $payment->forceFill([
+            'plan_id' => $plan->getKey(),
+            'plan_price_id' => $quote->price->getKey(),
+            'user_id' => $user->getKey(),
+            'interval' => $interval,
+            'period_count' => $periods,
+            'status' => PaymentStatus::Pending,
+            'currency' => $quote->total->currency,
+            'provider' => $bankTransfer ? PaymentMethod::BANK_TRANSFER_PROVIDER : $this->gateway->name(),
+            'transfer_reference' => $bankTransfer ? $this->bankTransfers->newReference() : null,
+            'billing_details' => $billingDetails,
+            ...($upgrade === null ? [
+                'base_amount' => $quote->base->minor,
+                'extra_locations' => $quote->extraLocations,
+                'extra_location_amount' => $quote->extraLocations > 0 ? $quote->price->extra_location_amount : null,
+                'amount' => $quote->total->minor,
+            ] : [
+                // The new plan for the remaining days (branches included) minus the credit.
+                'kind' => PaymentKind::Upgrade,
+                'base_amount' => $upgrade->charge->minor,
+                'extra_locations' => 0,
+                'credit_amount' => $upgrade->credit->minor,
+                'prorated_days' => $upgrade->remainingDays,
+                'amount' => $upgrade->total->minor,
+                'period_starts_at' => CarbonImmutable::now(),
+                'period_ends_at' => $upgrade->periodEndsAt,
+            ]),
+        ])->save();
+
+        if ($quote->hasApp()) {
+            $row = new PaymentRestaurantApp;
+            $row->fillConfiguration($quote->app, $quote->appRates)
+                ->forceFill(['payment_id' => $payment->getKey(), 'amount' => $quote->appTotal()->minor])
+                ->save();
+            $payment->setRelation('restaurantApp', $row);
+        }
+
+        return $payment;
+    }
+
     private function request(Payment $payment, BillingQuote $quote, User $user, string $ip, string $locale, ?UpgradeQuote $upgrade): CheckoutRequest
     {
         $planName = $quote->plan->translate($locale)?->name ?? $quote->plan->code;
@@ -314,6 +441,19 @@ class CheckoutService
             $lines[] = new CheckoutLine('extra-locations', $quote->periods > 1
                 ? __('billing.checkout.extra_locations_line_periods', ['count' => $quote->extraLocations, 'period' => $interval], $locale)
                 : __('billing.checkout.extra_locations_line', ['count' => $quote->extraLocations], $locale), $quote->extra);
+        }
+
+        if ($upgrade === null && $quote->hasApp()) {
+            $suffix = $quote->periods > 1 || $payment->interval === BillingInterval::Yearly ? " ({$interval})" : '';
+            $lines[] = new CheckoutLine('restaurant-app', __('billing.checkout.restaurant_app_line', ['count' => $quote->app->branches], $locale).$suffix, $quote->appBranches);
+
+            if (! $quote->appDevices->isZero()) {
+                $lines[] = new CheckoutLine('restaurant-app-devices', __('billing.checkout.restaurant_app_devices_line', [
+                    'pos' => $quote->app->extraPos,
+                    'waiter' => $quote->app->extraWaiter,
+                    'kitchen' => $quote->app->extraKitchen,
+                ], $locale).$suffix, $quote->appDevices);
+            }
         }
 
         return new CheckoutRequest(

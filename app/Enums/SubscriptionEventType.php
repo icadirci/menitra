@@ -17,4 +17,6 @@ enum SubscriptionEventType: string
     case PlanChanged = 'plan_changed';
     case Reactivated = 'reactivated';
     case ComplimentaryStarted = 'complimentary_started';
+    case RestaurantAppChanged = 'restaurant_app_changed';
+    case RestaurantAppChangeScheduled = 'restaurant_app_change_scheduled';
 }

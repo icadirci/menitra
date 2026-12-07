@@ -19,7 +19,8 @@ return new class extends Migration
      *   per subscription; no row = no add-on). Quantities plus a copy of the
      *   rates at purchase time, so a later price change in /admin never
      *   alters a running period. `pending_*` holds a decrease or removal
-     *   that applies at the period end (pending_branches = 0 removes it).
+     *   that applies at `pending_effective_at`, the end of the paid segment
+     *   running when it was scheduled (pending_branches = 0 removes it).
      * - subscription_restaurant_app_locations: the branches the add-on covers
      *   (at most `branches`); devices pair only there.
      * - payment_restaurant_apps: what a payment bought (quantities, rates and
@@ -49,16 +50,20 @@ return new class extends Migration
             $table->unsignedSmallInteger('pending_extra_pos')->nullable();
             $table->unsignedSmallInteger('pending_extra_waiter')->nullable();
             $table->unsignedSmallInteger('pending_extra_kitchen')->nullable();
+            // The end of the paid segment running when the change was scheduled.
+            $table->timestamp('pending_effective_at')->nullable();
             $table->timestamps();
+
+            $table->index('pending_effective_at');
 
             $table->unique(['tenant_id', 'id']);
             $table->foreign(['tenant_id', 'subscription_id'])->references(['tenant_id', 'id'])->on('subscriptions')->cascadeOnDelete();
         });
 
         $this->configurationChecks('subscription_restaurant_apps');
-        // All four set or none (num_nulls: a partly null row must not pass as "unknown").
+        // All set or none (num_nulls: a partly null row must not pass as "unknown").
         DB::statement('ALTER TABLE subscription_restaurant_apps ADD CONSTRAINT subscription_restaurant_apps_pending CHECK (
-            num_nulls(pending_branches, pending_extra_pos, pending_extra_waiter, pending_extra_kitchen) IN (0, 4)
+            num_nulls(pending_branches, pending_extra_pos, pending_extra_waiter, pending_extra_kitchen, pending_effective_at) IN (0, 5)
             AND COALESCE(pending_branches BETWEEN 0 AND 50 AND pending_extra_pos BETWEEN 0 AND 50 AND pending_extra_waiter BETWEEN 0 AND 50 AND pending_extra_kitchen BETWEEN 0 AND 50, TRUE)
         )');
 

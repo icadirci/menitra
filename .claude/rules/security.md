@@ -70,7 +70,7 @@
 - Queued jobs carry `tenant_id` in the payload and never inherit a context; jobs of missing, deleted or suspended tenants fail without running.
 
 ## Payments (iyzico)
-- Amounts, plans and periods are decided only on the server (`BillingCalculator`, `CheckoutService`); the checkout form submits a plan code and an interval, never an amount.
+- Amounts, plans and periods are decided only on the server (`BillingCalculator`, `CheckoutService`); the checkout form submits a plan code, an interval and restaurant app add-on quantities (`RestaurantAppSelection`: whole numbers 0–50, branches ≤ the plan's `max_locations`), never an amount or a rate. What a payment bought of the add-on is stored with it (`payment_restaurant_apps`) and applied as stored.
 - Never trust the browser callback or the webhook payload: the token only finds the payment (`PaymentTokenResolver`, documented scope bypass), the result always comes from iyzico's retrieve API with a verified HMAC response signature, and `conversationId`, `basketId` and the paid amount must match the stored payment before `SubscriptionService` is called. A mismatch is never applied.
 - Webhooks require a valid `X-IYZ-SIGNATURE-V3`; invalid ones get 403 and trigger nothing.
 - `/billing/iyzico/*` runs without the `web` group (no session, no CSRF), is throttled and central-domain only. Never add session middleware there (it would replace the customer's session cookie).
