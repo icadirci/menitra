@@ -159,8 +159,9 @@
 /*
  * Home hero product shot. The photo brings its own backdrop, so it has no frame:
  * its edges fade into the page (two gradients, intersected). Stacked, it runs
- * edge to edge; beside the copy it reaches the right edge of the window. Kept
- * here rather than in utilities so the breakpoints apply in a fixed order.
+ * edge to edge; beside the copy it stays inside the content column, its right
+ * edge on the same line as the nav. Kept here rather than in utilities so the
+ * breakpoints apply in a fixed order.
  */
 .hero-shot {
     margin-inline: -20px;
@@ -184,18 +185,16 @@
     }
 }
 
-/* Side by side (container 1200px, 24px gutter): out to the window edge, image capped. */
+/* Side by side: no bleed, so the photo lines up with the nav and the copy. */
 @media (min-width: 1120px) {
     .hero-shot {
-        margin-left: 0;
-        margin-right: calc(min(0px, (1200px - 100vw) / 2) - 24px);
+        margin-inline: 0;
     }
 
     .hero-shot img {
         --hero-shot-mask:
-            linear-gradient(to right, transparent, #000 16%, #000 97%, transparent),
-            linear-gradient(to bottom, transparent, #000 10%, #000 82%, transparent);
-        max-width: 920px;
-        margin-right: 0;
+            linear-gradient(to right, transparent, #000 14%, #000 95%, transparent),
+            linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
+        max-width: none;
     }
 }
