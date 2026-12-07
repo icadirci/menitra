@@ -21,6 +21,7 @@ use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -430,6 +431,35 @@ class SubscriptionService
     }
 
     /**
+     * The branches that use the add-on (owner's choice): ids of the
+     * tenant's branches, at least one and at most the branch count.
+     *
+     * @param  list<int|string>  $locationIds
+     *
+     * @throws ValidationException
+     */
+    public function setRestaurantAppLocations(Subscription $subscription, array $locationIds): Subscription
+    {
+        return $this->transition($subscription, function (Subscription $locked) use ($locationIds): void {
+            $app = SubscriptionRestaurantApp::query()->where('subscription_id', $locked->getKey())->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['location_ids' => __('restaurant_app.errors.no_add_on')]);
+            $ids = array_values(array_unique(array_map(intval(...), array_filter($locationIds, fn (mixed $id): bool => is_int($id) || (is_string($id) && ctype_digit($id))))));
+            // Through the tenant scope: another tenant's branch id simply isn't found.
+            $found = Location::query()->whereIn('id', $ids)->pluck('id')->all();
+
+            if ($ids === [] || count($found) !== count($ids) || count($locationIds) !== count($ids)) {
+                throw ValidationException::withMessages(['location_ids' => __('restaurant_app.errors.locations_invalid')]);
+            }
+
+            if (count($ids) > $app->branches) {
+                throw ValidationException::withMessages(['location_ids' => __('restaurant_app.errors.locations_over', ['max' => $app->branches])]);
+            }
+
+            $app->locations()->sync($ids);
+        });
+    }
+
+    /**
      * A failed renewal payment while the period is still running.
      */
     public function markPastDue(Subscription $subscription): Subscription
@@ -514,6 +544,10 @@ class SubscriptionService
      */
     private function applyDue(Subscription $locked, CarbonImmutable $now): bool
     {
+        if ($this->applyDueRestaurantAppChange($locked, $now)) {
+            return true;
+        }
+
         $status = $locked->status;
 
         if ($status === SubscriptionStatus::Trialing && $locked->trial_ends_at !== null && $now->greaterThanOrEqualTo($locked->trial_ends_at)) {
@@ -543,6 +577,41 @@ class SubscriptionService
         }
 
         return false;
+    }
+
+    /**
+     * A scheduled decrease or removal of the add-on whose time has come. The
+     * rates stay those the add-on was bought at.
+     */
+    private function applyDueRestaurantAppChange(Subscription $locked, CarbonImmutable $now): bool
+    {
+        $app = SubscriptionRestaurantApp::query()
+            ->where('subscription_id', $locked->getKey())
+            ->where('pending_effective_at', '<=', $now)
+            ->lockForUpdate()
+            ->first();
+
+        if ($app === null) {
+            return false;
+        }
+
+        $from = $app->selection();
+        $to = $app->isPendingRemoval() ? null : $app->pendingSelection();
+
+        if ($to === null) {
+            $app->delete();
+        } else {
+            $app->fillConfiguration($to, $app->rates())->forceFill(self::NO_PENDING_APP_CHANGE)->save();
+            $this->syncCoveredLocations($app);
+        }
+
+        $this->record($locked, SubscriptionEventType::RestaurantAppChanged, $locked->status, $locked->status, $now, [
+            'from' => $from->toArray(),
+            'to' => $to?->toArray(),
+            'reason' => 'scheduled',
+        ]);
+
+        return true;
     }
 
     private function enterGrace(Subscription $locked, CarbonImmutable $boundary, string $reason, CarbonImmutable $now): void

@@ -114,6 +114,19 @@ class ViewReceipt extends Page
             ];
         }
 
+        // The add-on bought with the payment; an upgrade's charge above already includes it.
+        $app = $payment->isShopOrder() ? null : $payment->restaurantApp;
+
+        if ($app !== null && $payment->isUpgrade()) {
+            $lines[0]['detail'] .= ' · '.__('restaurant_app.receipt.included', ['summary' => ViewSubscription::appSummary($app->selection())]);
+        } elseif ($app !== null) {
+            $lines[] = [
+                'label' => __('restaurant_app.checkout.section'),
+                'detail' => ViewSubscription::appSummary($app->selection()),
+                'amount' => $app->money()->format(),
+            ];
+        }
+
         if ($payment->isUpgrade() && $payment->creditMoney() !== null) {
             $lines[] = [
                 'label' => __('billing.checkout.summary.upgrade_credit'),

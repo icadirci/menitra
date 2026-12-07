@@ -13,11 +13,12 @@ use App\Tenancy\TenantAgnostic;
 use App\Tenancy\TenantContext;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
  * Hourly (routes/console.php). Finds live subscriptions with a due transition
- * (trial ended, period ended, grace ended) and dispatches one tenant-scoped
+ * (trial ended, period ended, grace ended, a scheduled add-on change) and dispatches one tenant-scoped
  * job per tenant (docs/architecture/subscriptions.md § Scheduled processing).
  *
  * TenantAgnostic: the scope bypass only finds tenant ids; the work itself runs
@@ -86,6 +87,10 @@ class ProcessSubscriptionLifecycle extends Command implements TenantAgnostic
                     ->where('current_period_ends_at', '<=', $now))
                 ->orWhere(fn (Builder $q) => $q
                     ->where('status', SubscriptionStatus::Grace)
-                    ->where('grace_ends_at', '<=', $now)));
+                    ->where('grace_ends_at', '<=', $now))
+                // A scheduled decrease or removal of the restaurant app add-on.
+                ->orWhereIn('id', DB::table('subscription_restaurant_apps')
+                    ->select('subscription_id')
+                    ->where('pending_effective_at', '<=', $now)));
     }
 }

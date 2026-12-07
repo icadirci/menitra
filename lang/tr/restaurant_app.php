@@ -43,9 +43,71 @@ return [
         'trial_note' => 'Deneme süresince istediğin kadar cihaz bağlayabilirsin. Ödeme yaparken seçimini değiştirebilirsin; seçtiğinden fazla cihaz varsa hangilerinin askıya alınacağını ödemeden önce gösteririz.',
     ],
 
+    'checkout' => [
+        'section' => 'Restoran uygulaması',
+        'section_help' => 'Kasa, garson ve mutfak uygulamasını bu ödemeye ekleyin. Tutar şube ve cihaz sayısına göre hesaplanır.',
+        'section_help_active' => 'Şube veya cihaz eklemek, mevcut dönemin kalan günleri için hemen ücretlendirilir.',
+        'decrease_note' => 'Azaltma ve kaldırma abonelik sayfasından yapılır ve dönem sonunda uygulanır; ücret iadesi yapılmaz.',
+        'devices_note' => 'Seçtiğinizden fazla cihaz bağlıysa fazlası ödeme onaylandığında askıya alınır; hangilerinin çalışmaya devam edeceğini Masaüstü cihazlar sayfasından seçebilirsiniz.',
+        'summary_app' => 'Restoran uygulaması (:count şube)',
+        'summary_devices' => 'Ek cihazlar',
+        'upgrade_title' => 'Restoran uygulaması eklemesi',
+    ],
+
+    'subscription' => [
+        'title' => 'Restoran uygulaması',
+        'none' => 'Kasa, garson ve mutfak uygulaması aboneliğinize ekli değil.',
+        'trial_unlimited' => 'Deneme süresince istediğiniz kadar cihaz bağlayabilirsiniz. Aşağıdaki sınırlar ödemeden sonra geçerli olur.',
+        'unlimited_in_trial' => 'Denemede sınırsız · ödemeden sonra :count',
+        'choose_help' => 'Deneme süresinde seçiminizi istediğiniz zaman değiştirebilirsiniz; ücret ödeme sırasında hesaplanır.',
+        'decrease_help' => 'Değişiklik mevcut dönemin sonunda uygulanır. O zamana kadar mevcut şube ve cihazlarınızı kullanmaya devam edersiniz; ücret iadesi yapılmaz.',
+        'pending_change' => ':date tarihinden itibaren :summary olarak devam edecek.',
+        'pending_removal' => 'Restoran uygulaması :date tarihinde aboneliğinizden kaldırılacak.',
+        'locations_help' => '{1} Uygulama tek şubede kullanılabilir.|[2,*] En fazla :count şube seçebilirsiniz.',
+        'fields' => [
+            'branches' => 'Şube',
+            'pos' => 'Kasa',
+            'waiter' => 'Garson cihazı',
+            'kitchen' => 'Mutfak / bar ekranı',
+            'locations' => 'Uygulamayı kullanan şubeler',
+            'locations_free' => ':count şube hakkınız henüz kullanılmıyor.',
+            'remove' => 'Dönem sonunda uygulamayı tamamen kaldır',
+        ],
+        'summary' => [
+            'branches' => '{1} :count şube|[2,*] :count şube',
+            'extra_pos' => '+:count kasa',
+            'extra_waiter' => '+:count garson cihazı',
+            'extra_kitchen' => '+:count mutfak ekranı',
+        ],
+        'actions' => [
+            'add' => 'Uygulamayı ekle',
+            'change' => 'Seçimi değiştir',
+            'increase' => 'Şube veya cihaz ekle',
+            'decrease' => 'Azalt veya kaldır',
+            'withdraw' => 'Planlanan değişikliği geri al',
+            'locations' => 'Şubeleri seç',
+        ],
+        'notifications' => [
+            'saved' => 'Restoran uygulaması güncellendi.',
+            'scheduled' => 'Değişiklik dönem sonunda uygulanacak.',
+            'withdrawn' => 'Planlanan değişiklik geri alındı.',
+        ],
+    ],
+
+    'receipt' => [
+        'included' => 'restoran uygulaması dahil (:summary)',
+    ],
+
     'errors' => [
         'quantity' => 'Adet :min ile :max arasında olmalı.',
         'branches_over_plan' => 'Paketiniz en fazla :max şube içeriyor.',
+        'not_in_trial' => 'Seçim yalnızca deneme süresinde doğrudan değiştirilebilir; ekleme ödeme sayfasından yapılır.',
+        'not_offered' => 'Restoran uygulaması şu anda eklenemiyor.',
+        'no_paid_period' => 'Azaltma yalnızca devam eden ücretli bir dönemde planlanabilir.',
+        'increase_is_payment' => 'Şube veya cihaz eklemek ödeme sayfasından yapılır.',
+        'no_add_on' => 'Aboneliğinizde restoran uygulaması yok.',
+        'locations_invalid' => 'Geçerli şubeler seçin.',
+        'locations_over' => 'En fazla :max şube seçebilirsiniz.',
     ],
 
 ];

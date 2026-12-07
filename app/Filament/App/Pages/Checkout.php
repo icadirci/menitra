@@ -9,6 +9,7 @@ use App\Enums\PaymentMethod;
 use App\Exceptions\CheckoutNotAllowedException;
 use App\Models\Payment;
 use App\Models\Plan;
+use App\Models\RestaurantAppSetting;
 use App\Models\Tenant;
 use App\Models\TenantBillingProfile;
 use App\Models\User;
@@ -22,6 +23,8 @@ use App\Services\Billing\PaymentMethods;
 use App\Services\Billing\UpgradeQuote;
 use App\Services\Marketing\MarketingContent;
 use App\Services\Marketing\PricingPlan;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Support\MarketingUrl;
 use App\Support\Money;
 use App\Tenancy\TenantContext;
@@ -29,6 +32,8 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -50,6 +55,7 @@ use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
 /**
@@ -58,8 +64,11 @@ use Livewire\Attributes\Url;
  * Billing period toggle with the yearly advantage and the number of years
  * (multi-year payments; also extends a running subscription), plan cards (price, the
  * per-month equivalent and saving of yearly billing, plan highlights, the
- * prorated amount of an upgrade), billing details and an order summary,
- * then off to the provider's hosted payment page (3-D Secure).
+ * prorated amount of an upgrade), the restaurant app add-on (branches and
+ * extra devices; during a paid period only more of it, as a prorated
+ * upgrade: decreases are scheduled on the subscription page), billing
+ * details and an order summary, then off to the provider's hosted payment
+ * page (3-D Secure).
  *
  * What can be bought and the amount are decided by CheckoutService and
  * BillingCalculator; everything shown here is display only and recomputed
@@ -91,6 +100,10 @@ class Checkout extends Page
 
     /** @var array<string, UpgradeQuote> */
     private array $upgrades = [];
+
+    private RestaurantAppSelection|false|null $currentApp = false;
+
+    private ?bool $appOffered = null;
 
     private ?BillingCalculator $calculator = null;
 
@@ -157,6 +170,7 @@ class Checkout extends Page
             'years' => 1,
             'method' => ($this->methods()[0] ?? PaymentMethod::Card)->value,
             'terms' => false,
+            ...$this->appState($this->initialApp()),
         ]);
     }
 
@@ -165,7 +179,7 @@ class Checkout extends Page
         $eligibility = $this->eligibility();
         $plans = $this->plans();
         $openTransfer = $this->openTransfer();
-        $payable = $eligibility->canPayAnything() && $plans !== [] && $this->methods() !== [] && $openTransfer === null;
+        $payable = ($eligibility->canPayAnything() || $this->canAddToApp()) && $plans !== [] && $this->methods() !== [] && $openTransfer === null;
 
         return $schema
             ->statePath('data')
@@ -192,7 +206,7 @@ class Checkout extends Page
                     ->description(__('billing.errors.'.($eligibility->reason ?? 'not_allowed'), ['date' => $this->date($eligibility->opensAt)]))
                     ->warning()
                     ->columnSpanFull()
-                    ->visible(! $eligibility->canPayAnything() || $plans === []),
+                    ->visible(! ($eligibility->canPayAnything() || $this->canAddToApp()) || $plans === []),
                 $this->activePeriodCallout()?->visible($payable),
                 Grid::make(['default' => 1, 'lg' => 3])
                     ->columnSpanFull()
@@ -201,6 +215,7 @@ class Checkout extends Page
                         Group::make([
                             $this->intervalSection(),
                             $this->plansSection(),
+                            $this->appSection(),
                             $this->billingSection(),
                         ])->columnSpan(['default' => 1, 'lg' => 2]),
                         Group::make([
@@ -240,6 +255,14 @@ class Checkout extends Page
         $method = PaymentMethod::tryFrom((string) ($data['method'] ?? '')) ?? ($this->methods()[0] ?? PaymentMethod::Card);
         $user = auth()->user();
 
+        try {
+            $app = $this->requestedApp($data, $plan, strict: true);
+        } catch (ValidationException $exception) {
+            Notification::make()->danger()->title(collect($exception->errors())->flatten()->first())->send();
+
+            return;
+        }
+
         if ($plan === null || $interval === null || ! $user instanceof User) {
             Notification::make()->danger()->title(__('billing.errors.plan_not_allowed'))->send();
 
@@ -247,7 +270,7 @@ class Checkout extends Page
         }
 
         try {
-            $url = app(CheckoutService::class)->start($this->tenant(), $user, $plan, $interval, (string) request()->ip(), app()->getLocale(), $periods, $method);
+            $url = app(CheckoutService::class)->start($this->tenant(), $user, $plan, $interval, (string) request()->ip(), app()->getLocale(), $periods, $method, $app);
         } catch (CheckoutNotAllowedException $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
 
@@ -255,6 +278,194 @@ class Checkout extends Page
         }
 
         $this->redirect($url);
+    }
+
+    /**
+     * Restaurant app add-on: on/off, branches and extra devices (quantities
+     * only). During a paid period the current add-on can only grow here.
+     */
+    private function appSection(): Section
+    {
+        $active = $this->eligibility()->isActivePeriod();
+        $current = $this->currentApp();
+        $locked = $active && $current !== null;
+        $rates = RestaurantAppRates::current();
+        $quantity = fn (string $name, string $label, int $min): TextInput => TextInput::make($name)
+            ->label($label)
+            ->integer()
+            ->minValue($min)
+            ->maxValue(RestaurantAppSelection::MAX_QUANTITY)
+            ->required()
+            ->live(onBlur: true)
+            ->visible(fn (Get $get): bool => $locked || (bool) $get('app_enabled'));
+
+        return Section::make(__('restaurant_app.checkout.section'))
+            ->description($active ? __('restaurant_app.checkout.section_help_active') : __('restaurant_app.checkout.section_help'))
+            ->icon(Heroicon::OutlinedDeviceTablet)
+            ->visible(fn (): bool => $this->appOffered())
+            ->schema([
+                Toggle::make('app_enabled')
+                    ->label(__('restaurant_app.register.add'))
+                    ->helperText(__('restaurant_app.register.add_help', [
+                        'pos' => $rates->includedPos,
+                        'waiters' => $rates->includedWaiter,
+                        'kitchen' => $rates->includedKitchen,
+                    ]))
+                    ->disabled($locked)
+                    ->live(),
+                Grid::make(['default' => 1, 'sm' => 2])->schema([
+                    $quantity('app_branches', __('restaurant_app.register.branches'), $locked ? $current->branches : 1)
+                        ->maxValue(fn (Get $get): int => min(RestaurantAppSelection::MAX_QUANTITY, $this->maxAppBranches($get('plan')) ?? RestaurantAppSelection::MAX_QUANTITY)),
+                    $quantity('app_pos', __('restaurant_app.register.extra_pos'), $locked ? $current->extraPos : 0),
+                    $quantity('app_waiter', __('restaurant_app.register.extra_waiter'), $locked ? $current->extraWaiter : 0),
+                    $quantity('app_kitchen', __('restaurant_app.register.extra_kitchen'), $locked ? $current->extraKitchen : 0),
+                ]),
+                Text::make(__('restaurant_app.register.single_branch'))
+                    ->icon(Heroicon::OutlinedInformationCircle)
+                    ->color('gray')
+                    ->visible(fn (Get $get): bool => ($locked || (bool) $get('app_enabled')) && $this->maxAppBranches($get('plan')) === 1),
+                Text::make(fn (): ?string => $this->pendingAppText())
+                    ->icon(Heroicon::OutlinedClock)
+                    ->color('warning')
+                    ->visible(fn (): bool => $this->pendingAppText() !== null),
+                Text::make($active ? __('restaurant_app.checkout.decrease_note') : __('restaurant_app.checkout.devices_note'))
+                    ->icon(Heroicon::OutlinedInformationCircle)
+                    ->color('gray')
+                    ->size(TextSize::Small)
+                    ->visible(fn (Get $get): bool => $locked || (bool) $get('app_enabled')),
+            ]);
+    }
+
+    /**
+     * The add-on the owner asks for, as the service expects it: without a
+     * paid period the choice as shown (null = none); during one null keeps
+     * the add-on, anything else must be more of it. Strict for paying
+     * (ValidationException), lenient for the live summary.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function requestedApp(array $data, ?Plan $plan, bool $strict = false): ?RestaurantAppSelection
+    {
+        if (! $this->appOffered()) {
+            return null;
+        }
+
+        $active = $this->eligibility()->isActivePeriod();
+        $current = $this->currentApp();
+        $enabled = ($active && $current !== null) || filter_var($data['app_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if (! $enabled) {
+            return null;
+        }
+
+        $max = $plan === null ? null : $this->calculator()->maxAppBranches($plan);
+        $branches = $data['app_branches'] ?? 1;
+
+        if (! $strict && $max !== null && is_numeric($branches)) {
+            $branches = (string) min((int) $branches, max(1, $max));
+        }
+
+        try {
+            $selection = RestaurantAppSelection::make($branches, $data['app_pos'] ?? 0, $data['app_waiter'] ?? 0, $data['app_kitchen'] ?? 0, $max);
+        } catch (ValidationException $exception) {
+            if ($strict) {
+                throw $exception;
+            }
+
+            return null;
+        }
+
+        return $active && $current !== null && $selection->equals($current) ? null : $selection;
+    }
+
+    /**
+     * What the payment would buy of the add-on for $plan (the service's
+     * rule); a refused decrease falls back to keeping the add-on.
+     */
+    private function targetApp(Plan $plan): ?RestaurantAppSelection
+    {
+        $service = app(CheckoutService::class);
+
+        try {
+            return $service->targetRestaurantApp($this->eligibility(), $plan, $this->requestedApp($this->data ?? [], $plan));
+        } catch (CheckoutNotAllowedException) {
+            return $service->targetRestaurantApp($this->eligibility(), $plan, null);
+        }
+    }
+
+    private function currentApp(): ?RestaurantAppSelection
+    {
+        if ($this->currentApp === false) {
+            $this->currentApp = $this->eligibility()->subscription?->restaurantApp?->selection();
+        }
+
+        return $this->currentApp;
+    }
+
+    /**
+     * Preselected: the add-on the subscription has (the trial choice, or the
+     * running period's).
+     */
+    private function initialApp(): ?RestaurantAppSelection
+    {
+        return $this->appOffered() ? $this->currentApp() : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function appState(?RestaurantAppSelection $app): array
+    {
+        return [
+            'app_enabled' => $app !== null,
+            'app_branches' => $app->branches ?? 1,
+            'app_pos' => $app->extraPos ?? 0,
+            'app_waiter' => $app->extraWaiter ?? 0,
+            'app_kitchen' => $app->extraKitchen ?? 0,
+        ];
+    }
+
+    /**
+     * Offered while it is public; a business that has it keeps seeing it.
+     */
+    private function appOffered(): bool
+    {
+        return $this->appOffered ??= RestaurantAppSetting::current()->is_public || $this->currentApp() !== null;
+    }
+
+    /**
+     * Paid up to the prepaid limit with no higher plan: more of the add-on
+     * is still a prorated upgrade of the current plan.
+     */
+    private function canAddToApp(): bool
+    {
+        $eligibility = $this->eligibility();
+
+        return $eligibility->isActivePeriod() && ! $eligibility->allowed && $this->appOffered();
+    }
+
+    private function maxAppBranches(?string $code): ?int
+    {
+        $plan = $this->planByCode($code);
+
+        return $plan === null ? null : $this->calculator()->maxAppBranches($plan);
+    }
+
+    private function pendingAppText(): ?string
+    {
+        $row = $this->eligibility()->subscription?->restaurantApp;
+
+        if ($row === null || ! $row->hasPendingChange()) {
+            return null;
+        }
+
+        $date = $this->date($row->pending_effective_at);
+
+        return $row->isPendingRemoval()
+            ? __('restaurant_app.subscription.pending_removal', ['date' => $date])
+            : __('restaurant_app.subscription.pending_change', ['date' => $date, 'summary' => ViewSubscription::appSummary($row->pendingSelection())]);
     }
 
     private function activePeriodCallout(): ?Callout
@@ -463,6 +674,16 @@ class Checkout extends Page
                     ->state(fn (Get $get): string => ($quote = $this->quoteFor($get)) === null ? '—'
                         : __('billing.checkout.summary.extra_value', ['count' => $quote->extraLocations, 'amount' => $quote->extra->format()]))
                     ->visible(fn (Get $get): bool => ! $this->isUpgrade($get('plan')) && ($this->quoteFor($get)?->extraLocations ?? 0) > 0),
+                TextEntry::make('summary_app')
+                    ->label(fn (Get $get): string => __('restaurant_app.checkout.summary_app', ['count' => $this->quoteFor($get)?->app?->branches]))
+                    ->inlineLabel()
+                    ->state(fn (Get $get): string => $this->quoteFor($get)?->appBranches?->format() ?? '—')
+                    ->visible(fn (Get $get): bool => ! $this->isUpgrade($get('plan')) && $this->quoteFor($get)?->hasApp() === true),
+                TextEntry::make('summary_app_devices')
+                    ->label(__('restaurant_app.checkout.summary_devices'))
+                    ->inlineLabel()
+                    ->state(fn (Get $get): string => $this->quoteFor($get)?->appDevices?->format() ?? '—')
+                    ->visible(fn (Get $get): bool => ! $this->isUpgrade($get('plan')) && $this->quoteFor($get)?->appDevices?->isZero() === false),
                 TextEntry::make('summary_upgrade_charge')
                     ->label(fn (Get $get): string => __('billing.checkout.summary.upgrade_charge', ['days' => $this->upgradeFor($get)?->remainingDays]))
                     ->inlineLabel()
@@ -646,7 +867,9 @@ class Checkout extends Page
         $name = $this->display($plan)?->name ?? $plan?->code ?? '—';
 
         if ($this->isUpgrade($get('plan'))) {
-            return __('billing.checkout.summary.upgrade_title', ['plan' => $name]);
+            return $plan !== null && $plan->is($this->eligibility()->subscription?->plan)
+                ? __('restaurant_app.checkout.upgrade_title')
+                : __('billing.checkout.summary.upgrade_title', ['plan' => $name]);
         }
 
         $interval = BillingInterval::tryFrom((string) $get('interval'));
@@ -712,7 +935,7 @@ class Checkout extends Page
             return null;
         }
 
-        return $this->calculator()->quote($plan, $interval, $this->years($get));
+        return $this->calculator()->quote($plan, $interval, $this->years($get), $this->targetApp($plan));
     }
 
     /**
@@ -741,7 +964,10 @@ class Checkout extends Page
 
     private function upgradeQuote(Plan $plan): UpgradeQuote
     {
-        return $this->upgrades[$plan->code] ??= $this->calculator()->upgradeQuote($this->eligibility()->subscription, $plan);
+        $app = $this->targetApp($plan);
+        $key = $plan->code.'|'.json_encode($app?->toArray());
+
+        return $this->upgrades[$key] ??= $this->calculator()->upgradeQuote($this->eligibility()->subscription, $plan, $app);
     }
 
     private function periodText(Get $get): string
@@ -765,7 +991,7 @@ class Checkout extends Page
     {
         $plan = $this->planByCode($code);
 
-        return $plan !== null && app(CheckoutService::class)->isUpgrade($this->eligibility(), $plan);
+        return $plan !== null && app(CheckoutService::class)->isUpgrade($this->eligibility(), $plan, $this->requestedApp($this->data ?? [], $plan));
     }
 
     /**
@@ -781,7 +1007,7 @@ class Checkout extends Page
 
         return collect(BillingInterval::cases())
             ->filter(fn (BillingInterval $interval): bool => $plan->priceFor($interval) !== null
-                && ($service->isUpgrade($this->eligibility(), $plan) || $service->maxPeriods($this->eligibility(), $interval) > 0))
+                && ($service->isUpgrade($this->eligibility(), $plan, $this->requestedApp($this->data ?? [], $plan)) || $service->maxPeriods($this->eligibility(), $interval) > 0))
             ->map(fn (BillingInterval $interval): string => $interval->value)
             ->values()
             ->all();
@@ -805,7 +1031,19 @@ class Checkout extends Page
      */
     private function plans(): array
     {
-        return $this->plans ??= app(CheckoutService::class)->payablePlans($this->eligibility());
+        if ($this->plans !== null) {
+            return $this->plans;
+        }
+
+        $plans = app(CheckoutService::class)->payablePlans($this->eligibility());
+        $current = $this->eligibility()->subscription?->plan;
+
+        // Paid up to the limit: the current plan can't be extended, but more of the add-on can still be bought.
+        if ($this->canAddToApp() && $current !== null && ! collect($plans)->contains(fn (Plan $plan): bool => $plan->is($current))) {
+            array_unshift($plans, $current->load(['translations', 'prices', 'limits']));
+        }
+
+        return $this->plans = $plans;
     }
 
     private function eligibility(): CheckoutEligibility
