@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Tenants;
 
+use App\Enums\DesktopDeviceRole;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
@@ -16,6 +17,7 @@ use App\Filament\Admin\Resources\Tenants\RelationManagers\PaymentsRelationManage
 use App\Filament\Admin\Resources\Tenants\RelationManagers\SubscriptionEventsRelationManager;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
 use App\Services\Admin\TenantInspector;
 use App\Services\Menu\MenuUrlGenerator;
@@ -34,6 +36,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use UnitEnum;
+use WeakMap;
 
 /**
  * Tenant management in /admin (launch plan Faz 8). Every platform role lists
@@ -193,6 +196,46 @@ class TenantResource extends Resource
                         ->dateTime()
                         ->placeholder('—'),
                 ]),
+            Section::make(__('admin.tenants.sections.restaurant_app'))
+                ->description(__('admin.tenants.sections.restaurant_app_help'))
+                ->columns(3)
+                ->columnSpanFull()
+                ->visible(fn (Tenant $record): bool => self::restaurantApp($record) !== null)
+                ->schema([
+                    TextEntry::make('app_branches')
+                        ->label(__('admin.tenants.fields.app_branches'))
+                        ->state(fn (Tenant $record): ?int => self::restaurantApp($record)?->branches),
+                    TextEntry::make('app_extras')
+                        ->label(__('admin.tenants.fields.app_extras'))
+                        ->state(fn (Tenant $record): ?string => ($app = self::restaurantApp($record)) === null ? null : "{$app->extra_pos} / {$app->extra_waiter} / {$app->extra_kitchen}"),
+                    TextEntry::make('app_devices')
+                        ->label(__('admin.tenants.fields.app_devices'))
+                        ->state(fn (Tenant $record): ?string => ($app = self::restaurantApp($record)) === null ? null : collect(DesktopDeviceRole::cases())
+                            ->map(fn (DesktopDeviceRole $role): int => $app->rates()->deviceLimit($app->selection(), $role))
+                            ->implode(' / ')),
+                    TextEntry::make('app_monthly')
+                        ->label(__('admin.tenants.fields.app_monthly'))
+                        ->state(fn (Tenant $record): ?string => ($app = self::restaurantApp($record)) === null ? null : $app->rates()->money($app->rates()->monthly($app->selection()))->format()),
+                    TextEntry::make('app_locations')
+                        ->label(__('admin.tenants.fields.app_locations'))
+                        ->state(fn (Tenant $record): string => implode(', ', self::inspectedApp($record)[1] ?? []) ?: '—'),
+                    TextEntry::make('app_pending')
+                        ->label(__('admin.tenants.fields.app_pending'))
+                        ->state(function (Tenant $record): ?string {
+                            $app = self::restaurantApp($record);
+
+                            if ($app === null || ! $app->hasPendingChange()) {
+                                return null;
+                            }
+
+                            $date = $app->pending_effective_at?->setTimezone('Europe/Istanbul')->locale(app()->getLocale())->isoFormat('LL');
+
+                            return $app->isPendingRemoval()
+                                ? __('admin.tenants.fields.app_pending_removal', ['date' => $date])
+                                : __('admin.tenants.fields.app_pending_change', ['date' => $date, 'branches' => $app->pending_branches, 'pos' => $app->pending_extra_pos, 'waiter' => $app->pending_extra_waiter, 'kitchen' => $app->pending_extra_kitchen]);
+                        })
+                        ->placeholder('—'),
+                ]),
         ]);
     }
 
@@ -222,6 +265,9 @@ class TenantResource extends Resource
         ];
     }
 
+    /** @var WeakMap<Tenant, array{0: array{SubscriptionRestaurantApp, list<string>}|null}>|null */
+    private static ?WeakMap $restaurantApps = null;
+
     private static function liveSubscription(string $column): QueryBuilder
     {
         return DB::table('subscriptions')
@@ -244,6 +290,27 @@ class TenantResource extends Resource
             ->all());
 
         return $names[$planId] ?? '—';
+    }
+
+    /**
+     * @return array{SubscriptionRestaurantApp, list<string>}|null
+     */
+    private static function inspectedApp(Tenant $tenant): ?array
+    {
+        // Once per loaded record (several entries read it); a new request loads a new record.
+        self::$restaurantApps ??= new WeakMap;
+
+        if (! self::$restaurantApps->offsetExists($tenant)) {
+            $subscription = self::subscription($tenant);
+            self::$restaurantApps[$tenant] = [$subscription === null ? null : app(TenantInspector::class)->restaurantApp($tenant, $subscription)];
+        }
+
+        return self::$restaurantApps[$tenant][0];
+    }
+
+    private static function restaurantApp(Tenant $tenant): ?SubscriptionRestaurantApp
+    {
+        return self::inspectedApp($tenant)[0] ?? null;
     }
 
     private static function subscription(Tenant $tenant): ?Subscription
