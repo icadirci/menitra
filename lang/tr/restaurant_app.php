@@ -51,6 +51,9 @@ return [
         'devices_note' => 'Seçtiğinizden fazla cihaz bağlıysa fazlası ödeme onaylandığında askıya alınır; hangilerinin çalışmaya devam edeceğini Masaüstü cihazlar sayfasından seçebilirsiniz.',
         'summary_app' => 'Restoran uygulaması (:count şube)',
         'summary_devices' => 'Ek cihazlar',
+        'suspend_title' => 'Bazı cihazlar askıya alınacak',
+        'suspend_some' => 'Seçiminiz bağlı cihazlarınızdan azını kapsıyor. Ödeme onaylandığında şu cihazlar askıya alınır: :devices. Askıdaki cihazlar satışlarını göndermeye devam eder; Masaüstü cihazlar sayfasından hangilerinin çalışacağını değiştirebilir veya cihaz ekleyebilirsiniz.',
+        'suspend_all' => '{1} Restoran uygulaması olmadan bağlı cihazınız çalışmaz.|[2,*] Restoran uygulaması olmadan bağlı :count cihazınız çalışmaz.',
         'upgrade_title' => 'Restoran uygulaması eklemesi',
     ],
 

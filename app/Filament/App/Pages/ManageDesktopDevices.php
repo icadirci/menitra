@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Enums\DesktopDeviceRole;
-use App\Enums\PlanFeature;
 use App\Enums\TenantRole;
 use App\Filament\App\Navigation\AppNavigationGroup;
 use App\Filament\App\Support\PanelContext;
@@ -14,6 +13,7 @@ use App\Models\DesktopDevice;
 use App\Models\Location;
 use App\Services\Desktop\DesktopDeviceService;
 use App\Services\Desktop\DesktopPairingService;
+use App\Services\Desktop\DeviceAllowanceService;
 use App\Services\Subscription\FeatureGate;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -39,8 +39,11 @@ use UnitEnum;
  * Owners for every branch, managers for their assigned branches
  * (LocationPolicy::manageDesktopDevices, checked in canAccess(), per action
  * and again for the submitted branch); branch staff can't open the page.
- * Writes go through DesktopPairingService / DesktopDeviceService, which also
- * enforce the desktop_pos plan feature.
+ * Writes go through DesktopPairingService / DesktopDeviceService /
+ * DeviceAllowanceService, which also enforce the restaurant app add-on
+ * (devices only with the add-on, per-role limits after the trial, covered
+ * branches). A device over the limits is suspended; "resume" swaps it with
+ * one in service.
  */
 class ManageDesktopDevices extends Page implements HasTable
 {
@@ -78,9 +81,19 @@ class ManageDesktopDevices extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return $this->planAllows()
-            ? __('panels.app.desktop.subheading')
-            : __('panels.app.desktop.not_in_plan');
+        $gate = app(FeatureGate::class);
+        $tenant = PanelContext::tenant();
+
+        return match (true) {
+            ! $gate->restaurantAppActive($tenant) => __('panels.app.desktop.not_in_plan'),
+            ! $this->canPair() => __('panels.app.desktop.inactive'),
+            $gate->devicesUnlimited($tenant) => __('panels.app.desktop.subheading').' '.__('panels.app.desktop.unlimited'),
+            default => __('panels.app.desktop.subheading').' '.__('panels.app.desktop.limits', [
+                'limits' => collect(DesktopDeviceRole::cases())
+                    ->map(fn (DesktopDeviceRole $role): string => $role->label().' '.$gate->deviceUsage($tenant, $role, withOpenCodes: false).'/'.$gate->deviceLimit($tenant, $role))
+                    ->implode(' · '),
+            ]),
+        };
     }
 
     public function content(Schema $schema): Schema
@@ -94,7 +107,7 @@ class ManageDesktopDevices extends Page implements HasTable
             Action::make('pair')
                 ->label(__('panels.app.desktop.actions.pair'))
                 ->icon(Heroicon::OutlinedLink)
-                ->disabled(fn (): bool => ! $this->planAllows())
+                ->disabled(fn (): bool => ! $this->canPair())
                 ->authorize(fn (): bool => $this->locations()->isNotEmpty())
                 ->modalHeading(__('panels.app.desktop.actions.pair'))
                 ->modalDescription(__('panels.app.desktop.actions.pair_help'))
@@ -167,11 +180,45 @@ class ManageDesktopDevices extends Page implements HasTable
                     ->placeholder('—'),
                 TextColumn::make('status')
                     ->label(__('panels.app.desktop.fields.status'))
-                    ->state(fn (DesktopDevice $record): string => $record->isRevoked() ? __('panels.app.desktop.revoked') : __('panels.app.desktop.active'))
-                    ->color(fn (DesktopDevice $record): string => $record->isRevoked() ? 'gray' : 'success')
+                    ->state(fn (DesktopDevice $record): string => match (true) {
+                        $record->isRevoked() => __('panels.app.desktop.revoked'),
+                        $record->isSuspended() => __('panels.app.desktop.suspended'),
+                        default => __('panels.app.desktop.active'),
+                    })
+                    ->color(fn (DesktopDevice $record): string => match (true) {
+                        $record->isRevoked() => 'gray',
+                        $record->isSuspended() => 'warning',
+                        default => 'success',
+                    })
+                    ->tooltip(fn (DesktopDevice $record): ?string => ! $record->isRevoked() && $record->isSuspended() ? __('panels.app.desktop.suspended_help') : null)
                     ->badge(),
             ])
             ->recordActions([
+                Action::make('resume')
+                    ->label(__('panels.app.desktop.actions.resume'))
+                    ->icon(Heroicon::OutlinedPlayCircle)
+                    ->color('warning')
+                    ->modalHeading(__('panels.app.desktop.actions.resume'))
+                    ->modalDescription(__('panels.app.desktop.actions.resume_help'))
+                    ->modalWidth('md')
+                    ->visible(fn (DesktopDevice $record): bool => ! $record->isRevoked() && $record->isSuspended())
+                    ->authorize(fn (DesktopDevice $record): bool => PanelContext::user()?->can('manageDesktopDevices', $record->location) ?? false)
+                    ->schema(fn (DesktopDevice $record): array => [
+                        Select::make('instead')
+                            ->label(__('panels.app.desktop.fields.instead'))
+                            ->helperText(__('panels.app.desktop.fields.instead_help'))
+                            ->options(fn (): array => $this->swapOptions($record)),
+                    ])
+                    ->action(function (DesktopDevice $record, array $data): void {
+                        // Only devices of branches this member manages can be suspended instead.
+                        $instead = isset($data['instead']) && $data['instead'] !== ''
+                            ? (DesktopDevice::query()->whereKey((int) $data['instead'])->whereIn('location_id', $this->locations()->modelKeys())->first() ?? abort(403))
+                            : null;
+
+                        ServiceCall::run(fn () => app(DeviceAllowanceService::class)->resume($record, $instead), statePath: null);
+
+                        Notification::make()->success()->title(__('panels.app.desktop.notifications.resumed'))->send();
+                    }),
                 Action::make('revoke')
                     ->label(__('panels.app.desktop.actions.revoke'))
                     ->icon(Heroicon::OutlinedNoSymbol)
@@ -188,9 +235,30 @@ class ManageDesktopDevices extends Page implements HasTable
             ]);
     }
 
-    private function planAllows(): bool
+    /**
+     * New devices: the restaurant app add-on outside grace (the limits are checked per code).
+     */
+    private function canPair(): bool
     {
-        return app(FeatureGate::class)->allows(PanelContext::tenant(), PlanFeature::DesktopPos);
+        return app(FeatureGate::class)->canPairDevices(PanelContext::tenant());
+    }
+
+    /**
+     * Devices of the same role in service that this member manages.
+     *
+     * @return array<int, string>
+     */
+    private function swapOptions(DesktopDevice $device): array
+    {
+        return DesktopDevice::query()
+            ->inService()
+            ->with('location.translations')
+            ->where('role', $device->role)
+            ->whereIn('location_id', $this->locations()->modelKeys())
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (DesktopDevice $other): array => [$other->getKey() => $other->name.' · '.($other->location?->translate()?->name ?? '')])
+            ->all();
     }
 
     /**

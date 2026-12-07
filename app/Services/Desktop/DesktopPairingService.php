@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Services\Desktop;
 
 use App\Enums\DesktopDeviceRole;
-use App\Enums\PlanFeature;
 use App\Exceptions\CrossTenantWriteException;
 use App\Exceptions\DesktopApiException;
-use App\Exceptions\PlanLimitExceededException;
+use App\Exceptions\DevicePairingRefusedException;
 use App\Models\DesktopDevice;
 use App\Models\DesktopPairingCode;
 use App\Models\Location;
@@ -25,7 +24,9 @@ use Illuminate\Validation\ValidationException;
  *
  * - createCode(): /app, inside the tenant's context. The caller authorizes
  *   (LocationPolicy::manageDesktopDevices); this service re-checks the branch
- *   and the desktop_pos feature.
+ *   and the restaurant app add-on (FeatureGate::ensureCanPairDevice(): add-on
+ *   outside grace, covered branch, room under the role's device limit; an
+ *   open code reserves its device's place).
  * - pair(): the public /pair endpoint. The code identifies the tenant
  *   (DesktopPairingCodeResolver); the context is set to that tenant only for
  *   the pairing and restored afterwards.
@@ -45,14 +46,18 @@ final class DesktopPairingService
     /**
      * @return string the code as shown to the user (XXXX-XXXX)
      *
-     * @throws PlanLimitExceededException
      * @throws ValidationException
      */
     public function createCode(Location $location, DesktopDeviceRole $role, mixed $name, ?TenantMembership $createdBy): string
     {
         $this->assertUsableLocation($location);
         $name = $this->name($name);
-        $this->gate->ensureCanCreate($this->context->tenant(), PlanFeature::DesktopPos);
+
+        try {
+            $this->gate->ensureCanPairDevice($this->context->tenant(), $role, $location);
+        } catch (DevicePairingRefusedException $exception) {
+            throw ValidationException::withMessages([$exception->reason === 'location_not_covered' ? 'location_id' : 'role' => $exception->getMessage()]);
+        }
 
         if ($createdBy !== null && (int) $createdBy->tenant_id !== $this->context->id()) {
             throw new CrossTenantWriteException('The membership belongs to another tenant.');
@@ -98,8 +103,12 @@ final class DesktopPairingService
                 // Through the tenant scope: deleted branches are not found.
                 $location = Location::query()->find($locked->location_id) ?? throw DesktopApiException::invalidCode();
 
-                if (! $this->gate->allows($tenant, PlanFeature::DesktopPos)) {
-                    throw DesktopApiException::featureUnavailable();
+                try {
+                    $this->gate->ensureCanPairDevice($tenant, $locked->role, $location, redeeming: true);
+                } catch (DevicePairingRefusedException $exception) {
+                    throw $exception->reason === 'device_limit'
+                        ? DesktopApiException::deviceLimit($exception->role, (int) $exception->limit)
+                        : DesktopApiException::featureUnavailable();
                 }
 
                 $token = DesktopDeviceResolver::TOKEN_PREFIX.Str::random(DesktopDeviceResolver::TOKEN_LENGTH);

@@ -22,12 +22,11 @@ enum PlanFeature: string
     case RemoveBranding = 'remove_branding';
     case QrAnalytics = 'qr_analytics';
     case WaiterCall = 'waiter_call';
-    case DesktopPos = 'desktop_pos';
 
     public function isBoolean(): bool
     {
         return match ($this) {
-            self::PremiumThemes, self::CustomDomain, self::RemoveBranding, self::QrAnalytics, self::WaiterCall, self::DesktopPos => true,
+            self::PremiumThemes, self::CustomDomain, self::RemoveBranding, self::QrAnalytics, self::WaiterCall => true,
             default => false,
         };
     }
@@ -42,13 +41,14 @@ enum PlanFeature: string
      * plans already carry the feature, but it is advertised and editable in
      * /admin only once guests can actually call.
      *
-     * Menitra Desktop (2026-12-03, docs/desktop-plan.md) likewise: seeded and
-     * enforced, advertised once the desktop app is released (phase D8).
+     * The desktop apps are no longer a plan feature (desktop_pos, removed
+     * 2026-12-07): they come with the restaurant app add-on
+     * (FeatureGate::restaurantApp()).
      */
     public function isAvailable(): bool
     {
         return match ($this) {
-            self::CustomDomain, self::QrAnalytics, self::DesktopPos => false,
+            self::CustomDomain, self::QrAnalytics => false,
             default => true,
         };
     }

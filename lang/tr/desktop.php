@@ -29,12 +29,22 @@ return [
         'waiter' => 'Garson',
         'kitchen' => 'Mutfak',
     ],
+    // FeatureGate::ensureCanPairDevice() refusals, shown in /app.
+    'pairing_refused' => [
+        'app_required' => 'Cihaz eşleştirmek için restoran uygulamasını aboneliğinize ekleyin.',
+        'app_inactive' => 'Aboneliğiniz ek sürede: yeni cihaz eşleştirmek için ödeme yapın.',
+        'location_not_covered' => 'Restoran uygulaması bu şubeyi kapsamıyor. Şubeleri abonelik sayfasından seçebilirsiniz.',
+        'device_limit' => ':role için cihaz sınırına ulaşıldı (:limit). Abonelik sayfasından cihaz ekleyin veya başka bir cihazın bağlantısını kesin.',
+    ],
+
     'errors' => [
         'unauthenticated' => 'Bu cihazın bağlantısı geçersiz. menitra.com panelinden yeni bir eşleştirme kodu alın.',
         'invalid_code' => 'Kod geçersiz veya süresi dolmuş. menitra.com panelinden yeni bir kod oluşturun.',
         'tenant_unavailable' => 'İşletme hesabı şu an kullanılamıyor.',
         'location_unavailable' => 'Bu cihazın bağlı olduğu şube artık yok.',
-        'feature_unavailable' => 'Masaüstü kasa (POS) aboneliğinizde yok.',
+        'feature_unavailable' => 'Restoran uygulaması aboneliğinizde yok veya aboneliğiniz sona erdi. Abonelik sayfasından ekleyebilir veya yenileyebilirsiniz.',
+        'device_limit' => ':role için cihaz sınırına ulaşıldı (:limit). Abonelik sayfasından cihaz ekleyin veya başka bir cihazın bağlantısını kesin.',
+        'device_suspended' => 'Bu cihaz restoran uygulamanızın cihaz sınırını aştığı için askıya alındı. Satışlarınız yine de gönderilir; menitra.com panelinde Masaüstü cihazlar sayfasından etkinleştirebilirsiniz.',
         'name' => 'Ad 1–:max karakter olmalı.',
         'vat_rate' => 'KDV oranı şunlardan biri olmalı: :rates.',
         'pin' => 'PIN 4 rakamdan oluşmalı.',

@@ -13,6 +13,8 @@ use App\Models\MenuItem;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\Subscription\SubscriptionService;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
 use Closure;
 
@@ -23,15 +25,25 @@ use Closure;
 trait BuildsMenus
 {
     /**
+     * A trialing tenant. `desktop_pos => 1` (the former plan feature) gives
+     * it the restaurant app add-on instead: trial, so devices are unlimited.
+     *
      * @param  array<string, int|null>  $limits
      */
     protected function subscribedTenant(string $slug, array $limits = []): Tenant
     {
+        $withApp = (bool) ($limits['desktop_pos'] ?? false);
+        unset($limits['desktop_pos']);
+
         $tenant = Tenant::factory()->create(['slug' => $slug]);
         $plan = Plan::factory()->withLimits($limits + [
             'max_locations' => 10, 'max_menus' => 10, 'max_items' => 100, 'max_languages' => 3, 'max_qr_codes' => 10, 'max_tables' => 10, 'max_members' => 10,
         ])->create();
-        app(SubscriptionService::class)->startTrial($tenant, $plan);
+        $subscription = app(SubscriptionService::class)->startTrial($tenant, $plan);
+
+        if ($withApp) {
+            $this->inTenant($tenant, fn () => app(SubscriptionService::class)->setRestaurantApp($subscription, RestaurantAppSelection::make(1), RestaurantAppRates::current(), 'test'));
+        }
 
         return $tenant;
     }

@@ -29,12 +29,22 @@ return [
         'waiter' => 'Waiter',
         'kitchen' => 'Kitchen',
     ],
+    // FeatureGate::ensureCanPairDevice() refusals, shown in /app.
+    'pairing_refused' => [
+        'app_required' => 'Add the restaurant app to your subscription to pair devices.',
+        'app_inactive' => 'Your subscription is in its grace period: pay to pair new devices.',
+        'location_not_covered' => 'The restaurant app does not cover this branch. Choose its branches on the subscription page.',
+        'device_limit' => 'The device limit for :role is reached (:limit). Add devices on the subscription page or disconnect another device.',
+    ],
+
     'errors' => [
         'unauthenticated' => 'This device is no longer connected. Create a new pairing code in the menitra.com panel.',
         'invalid_code' => 'The code is invalid or has expired. Create a new one in the menitra.com panel.',
         'tenant_unavailable' => 'The business account is not available right now.',
         'location_unavailable' => 'The branch this device belongs to no longer exists.',
-        'feature_unavailable' => 'Desktop POS is not included in your subscription.',
+        'feature_unavailable' => 'The restaurant app is not part of your subscription, or your subscription has ended. Add or renew it on the subscription page.',
+        'device_limit' => 'The device limit for :role is reached (:limit). Add devices on the subscription page or disconnect another device.',
+        'device_suspended' => 'This device is suspended because it is over your restaurant app device limit. Its sales are still uploaded; resume it on the Desktop devices page at menitra.com.',
         'name' => 'The name must be 1–:max characters.',
         'vat_rate' => 'The VAT rate must be one of: :rates.',
         'pin' => 'The PIN must be 4 digits.',

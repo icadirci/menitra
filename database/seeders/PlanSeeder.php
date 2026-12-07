@@ -42,7 +42,6 @@ class PlanSeeder extends Seeder
         'remove_branding' => 0,
         'qr_analytics' => 0,
         'waiter_call' => 0,
-        'desktop_pos' => 0,
     ];
 
     public function run(): void
@@ -79,7 +78,7 @@ class PlanSeeder extends Seeder
                 'monthly' => 49_900,
                 'extra_location' => null,
                 'included_locations' => null,
-                'limits' => ['max_tables' => 30, 'waiter_call' => 1, 'desktop_pos' => 1],
+                'limits' => ['max_tables' => 30, 'waiter_call' => 1],
                 'translations' => [
                     'tr' => ['name' => 'Profesyonel', 'description' => 'Tüm menü temalarıyla markanızı öne çıkarın.'],
                     'en' => ['name' => 'Professional', 'description' => 'Make your brand stand out with every menu theme.'],
@@ -99,7 +98,6 @@ class PlanSeeder extends Seeder
                     'max_qr_codes' => 50,
                     'max_tables' => null,
                     'waiter_call' => 1,
-                    'desktop_pos' => 1,
                     'max_members' => 15,
                 ],
                 'translations' => [

@@ -17,7 +17,6 @@ return [
         'remove_branding' => 'Remove Menitra branding',
         'qr_analytics' => 'QR scan analytics',
         'waiter_call' => 'Waiter calls',
-        'desktop_pos' => 'Desktop POS',
     ],
 
     'allowance' => [

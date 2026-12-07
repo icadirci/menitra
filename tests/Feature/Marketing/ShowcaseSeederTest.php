@@ -9,10 +9,12 @@ use App\Enums\SubscriptionStatus;
 use App\Exceptions\CrossTenantWriteException;
 use App\Exceptions\InvalidSubscriptionTransitionException;
 use App\Jobs\ProcessTenantSubscriptionLifecycle;
+use App\Models\Location;
 use App\Models\Plan;
 use App\Models\QrCode;
 use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -84,10 +86,15 @@ class ShowcaseSeederTest extends TestCase
             $this->assertNull($subscription->provider);
             $this->assertTrue($subscription->current_period_ends_at->equalTo(CarbonImmutable::parse(ShowcaseSeeder::ACCESS_UNTIL, 'UTC')));
 
-            $events = SubscriptionEvent::withoutTenantScope()->where('subscription_id', $subscription->getKey())->get();
-            $this->assertCount(1, $events);
+            $events = SubscriptionEvent::withoutTenantScope()->where('subscription_id', $subscription->getKey())->orderBy('id')->get();
+            $this->assertCount(2, $events);
             $this->assertSame(SubscriptionEventType::ComplimentaryStarted, $events->first()->type);
             $this->assertSame('showcase', $events->first()->meta['reason']);
+            // The restaurant app add-on comes with the showcase, for every branch.
+            $this->assertSame(SubscriptionEventType::RestaurantAppChanged, $events->last()->type);
+            $this->assertSame('showcase', $events->last()->meta['reason']);
+            $app = SubscriptionRestaurantApp::withoutTenantScope()->where('subscription_id', $subscription->getKey())->sole();
+            $this->assertSame(Location::withoutTenantScope()->where('tenant_id', $subscription->tenant_id)->count(), $app->branches);
         }
 
         $this->assertFalse(Plan::query()->where('code', ShowcaseSeeder::PLAN_CODE)->sole()->is_public);
@@ -115,7 +122,8 @@ class ShowcaseSeederTest extends TestCase
         foreach ($this->subscriptions() as $subscription) {
             $this->assertSame(SubscriptionStatus::Active, $subscription->status);
         }
-        $this->assertSame(count(config('marketing.showcase')), SubscriptionEvent::withoutTenantScope()->count());
+        // complimentary_started + restaurant_app_changed per business, nothing more.
+        $this->assertSame(2 * count(config('marketing.showcase')), SubscriptionEvent::withoutTenantScope()->count());
 
         foreach ($this->slugs() as $slug) {
             $this->get("/m/{$slug}")->assertOk();

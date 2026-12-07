@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Services\Subscription;
 
+use App\Enums\DesktopDeviceRole;
 use App\Enums\PlanFeature;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\CrossTenantWriteException;
+use App\Exceptions\DevicePairingRefusedException;
 use App\Exceptions\PlanLimitExceededException;
+use App\Models\DesktopDevice;
+use App\Models\DesktopPairingCode;
 use App\Models\Location;
 use App\Models\LocationTable;
 use App\Models\Menu;
 use App\Models\MenuItem;
 use App\Models\QrCode;
 use App\Models\Subscription;
+use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
 use App\Models\TenantMembership;
@@ -31,12 +36,19 @@ use LogicException;
  * - Enforced by the backend services that create resources
  *   (ensureCanCreate()); UI hints are informational.
  *
+ * - The restaurant app add-on (docs/architecture/subscriptions.md § Restaurant
+ *   app add-on) is part of the same live subscription: its devices work
+ *   while it is trialing, active, past_due or grace; new devices are paired
+ *   only outside grace, in covered branches and within the per-role limit
+ *   (included per branch × branches + extras). During the trial devices are
+ *   not limited.
+ *
  * Scoped singleton: limits are memoised per request/job.
  */
 class FeatureGate
 {
-    /** @var array<int, array<string, int|null>|null> tenant id => feature => limit (null entry = no applicable plan) */
-    private array $limits = [];
+    /** @var array<int, Subscription|null> tenant id => live subscription in an applicable status */
+    private array $subscriptions = [];
 
     public function __construct(private readonly TenantContext $context) {}
 
@@ -135,7 +147,102 @@ class FeatureGate
      */
     public function flush(): void
     {
-        $this->limits = [];
+        $this->subscriptions = [];
+    }
+
+    /**
+     * The add-on of the applicable live subscription (null = none, or no
+     * applicable subscription). Its devices may use the API.
+     */
+    public function restaurantApp(Tenant $tenant): ?SubscriptionRestaurantApp
+    {
+        // Loaded on first use, so plan-limit checks don't pay for it.
+        return $this->subscriptionFor($tenant)?->loadMissing('restaurantApp.locations')->restaurantApp;
+    }
+
+    public function restaurantAppActive(Tenant $tenant): bool
+    {
+        return $this->restaurantApp($tenant) !== null;
+    }
+
+    /**
+     * New devices may be paired (within the limits): the add-on outside grace.
+     */
+    public function canPairDevices(Tenant $tenant): bool
+    {
+        return $this->restaurantAppActive($tenant) && $this->subscriptionFor($tenant)->status !== SubscriptionStatus::Grace;
+    }
+
+    /**
+     * Trial: any number of devices in any branch.
+     */
+    public function devicesUnlimited(Tenant $tenant): bool
+    {
+        return $this->restaurantAppActive($tenant) && $this->subscriptionFor($tenant)->status === SubscriptionStatus::Trialing;
+    }
+
+    /**
+     * Devices of $role that may be in service: null = unlimited (trial), 0 without the add-on.
+     */
+    public function deviceLimit(Tenant $tenant, DesktopDeviceRole $role): ?int
+    {
+        $app = $this->restaurantApp($tenant);
+
+        return match (true) {
+            $app === null => 0,
+            $this->devicesUnlimited($tenant) => null,
+            default => $app->rates()->deviceLimit($app->selection(), $role),
+        };
+    }
+
+    /**
+     * Devices of $role in service plus open pairing codes for that role
+     * (a code reserves its device's place).
+     */
+    public function deviceUsage(Tenant $tenant, DesktopDeviceRole $role, bool $withOpenCodes = true): int
+    {
+        $this->assertCurrentTenant($tenant);
+
+        $devices = DesktopDevice::query()->inService()->where('role', $role)->count();
+
+        return $devices + ($withOpenCodes
+            ? DesktopPairingCode::query()->where('role', $role)->whereNull('used_at')->where('expires_at', '>', now())->count()
+            : 0);
+    }
+
+    /**
+     * Whether a device may be paired in $location: the add-on outside grace,
+     * a covered branch (any branch in the trial) and room under the role's
+     * limit. $redeeming: a code is being redeemed, whose place was reserved
+     * when it was created, so only devices count.
+     *
+     * @throws DevicePairingRefusedException
+     */
+    public function ensureCanPairDevice(Tenant $tenant, DesktopDeviceRole $role, Location $location, bool $redeeming = false): void
+    {
+        $app = $this->restaurantApp($tenant);
+
+        if ($app === null) {
+            throw DevicePairingRefusedException::because('app_required', $role);
+        }
+
+        if ($this->subscriptionFor($tenant)->status === SubscriptionStatus::Grace) {
+            throw DevicePairingRefusedException::because('app_inactive', $role);
+        }
+
+        if ($this->devicesUnlimited($tenant)) {
+            return;
+        }
+
+        if (! $app->locations->contains('id', $location->getKey())) {
+            throw DevicePairingRefusedException::because('location_not_covered', $role);
+        }
+
+        $limit = (int) $this->deviceLimit($tenant, $role);
+
+        if ($this->deviceUsage($tenant, $role, withOpenCodes: ! $redeeming) >= $limit) {
+            throw DevicePairingRefusedException::because('device_limit', $role, $limit);
+        }
     }
 
     /**
@@ -143,12 +250,19 @@ class FeatureGate
      */
     private function limitsFor(Tenant $tenant): ?array
     {
+        return $this->subscriptionFor($tenant)?->plan?->limits
+            ->mapWithKeys(fn ($limit): array => [$limit->feature->value => $limit->limit_value])
+            ->all();
+    }
+
+    private function subscriptionFor(Tenant $tenant): ?Subscription
+    {
         $this->assertCurrentTenant($tenant);
 
         $key = (int) $tenant->getKey();
 
-        if (! array_key_exists($key, $this->limits)) {
-            $subscription = Subscription::query()
+        if (! array_key_exists($key, $this->subscriptions)) {
+            $this->subscriptions[$key] = Subscription::query()
                 ->whereNull('ended_at')
                 ->whereIn('status', [
                     SubscriptionStatus::Trialing,
@@ -158,13 +272,9 @@ class FeatureGate
                 ])
                 ->with('plan.limits')
                 ->first();
-
-            $this->limits[$key] = $subscription?->plan?->limits
-                ->mapWithKeys(fn ($limit): array => [$limit->feature->value => $limit->limit_value])
-                ->all();
         }
 
-        return $this->limits[$key];
+        return $this->subscriptions[$key];
     }
 
     /**

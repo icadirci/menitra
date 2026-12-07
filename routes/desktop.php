@@ -49,7 +49,7 @@ Route::domain(config('tenancy.central_domain'))
             Route::get('feed', FeedController::class)->name('feed');
         });
 
-        // Routes below need desktop_pos in the live plan.
+        // Routes below need the restaurant app add-on and a device that isn't suspended.
         Route::middleware(['throttle:desktop', AuthenticateDesktopDevice::class])->group(function (): void {
             Route::get('catalog', CatalogController::class)->name('catalog');
             Route::get('notifications', NotificationController::class)->name('notifications');

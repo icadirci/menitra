@@ -51,6 +51,9 @@ return [
         'devices_note' => 'If more devices are paired than you choose, the excess is suspended once the payment is confirmed; you pick which keep working on the Desktop devices page.',
         'summary_app' => 'Restaurant app (:count branches)',
         'summary_devices' => 'Extra devices',
+        'suspend_title' => 'Some devices will be suspended',
+        'suspend_some' => 'Your choice covers fewer devices than are paired. Once the payment is confirmed these devices are suspended: :devices. Suspended devices keep uploading their sales; you can change which ones work on the Desktop devices page or add devices.',
+        'suspend_all' => '{1} Without the restaurant app your paired device stops working.|[2,*] Without the restaurant app your :count paired devices stop working.',
         'upgrade_title' => 'Restaurant app addition',
     ],
 

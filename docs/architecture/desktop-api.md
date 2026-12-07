@@ -7,7 +7,7 @@ Requested 2026-12-03. Menitra Desktop (`menitra-desktop`, Electron) is the point
 - [Principles](#principles)
 - [Device pairing and authentication](#device-pairing-and-authentication)
 - [Routing and transport](#routing-and-transport)
-- [Plan feature](#plan-feature)
+- [Restaurant app add-on](#restaurant-app-add-on)
 - [Endpoints](#endpoints)
 - [Errors](#errors)
 - [Catalog](#catalog)
@@ -41,7 +41,7 @@ Desktop → Authorization: Bearer mdt_…  → AuthenticateDesktopDevice
 
 - **Pairing code:** 8 random Crockford base32 characters (40 bits), displayed as `XXXX-XXXX`, normalised like QR codes (case-insensitive, `I`/`L` → `1`, `O` → `0`, `U` → `V`, dashes and spaces ignored). Stored only as SHA-256 (`code_hash`, unique). Valid `desktop.pairing_code_ttl` minutes (10), single use (`used_at`). Creating a new code for the same branch doesn't revoke older open codes; they expire.
 - **Who pairs:** owners for every branch, managers for their assigned branches (`LocationPolicy::manageDesktopDevices`, the same rule as `update`). Branch staff can't. Checked in the page's `canAccess()`, in the action and again in the service (the branch is re-resolved through the tenant scope).
-- **Plan:** creating a code and redeeming it both require `desktop_pos` (`FeatureGate::ensureCanCreate()`), so a downgrade between the two is caught.
+- **Add-on and limits:** creating a code and redeeming it both go through `FeatureGate::ensureCanPairDevice()` (see [Restaurant app add-on](#restaurant-app-add-on)), so a change between the two is caught. An open code reserves its device's place; at redemption only paired devices count.
 - **Device token:** `mdt_` + 48 random characters (≥ 32 bytes of entropy), returned once by `/pair`, stored only as SHA-256 (`token_hash`, unique). On the desktop it lives in the main process, encrypted with the OS keychain (Electron `safeStorage`); the renderer never sees it.
 - **Unusable codes** (unknown, used, expired, tenant suspended or deleted, branch deleted) all return the same `422 invalid_code`, so a probe learns nothing about the tenant.
 - **Revocation:** from `/app` (owner, branch manager) or by the device itself (`DELETE /session`). A revoked token gets `401` immediately. Revocation is a timestamp (`revoked_at`); rows are kept for the audit trail.
@@ -56,9 +56,13 @@ Desktop → Authorization: Bearer mdt_…  → AuthenticateDesktopDevice
 - The `Authorization` header is not in Sentry's header allow-list (`config/sentry.php`), and no secret is ever in a URL path.
 - Versioning: breaking changes get `/v2`; the desktop sends its version and the server may answer `426 upgrade_required` (phase D8).
 
-## Plan feature
+## Restaurant app add-on
 
-`PlanFeature::DesktopPos` (`desktop_pos`, boolean): Profesyonel and Çoklu Şube on, Başlangıç off (decided 2026-12-03). `isAvailable()` stays **false** until the desktop app is released (phase D8): not advertised, not editable in `/admin`, but seeded and enforced. `AuthenticateDesktopDevice` refuses requests with `403 feature_unavailable` when the live plan lacks it, except routes marked `desktop.device:any-plan` (session info, unpairing and, from D5, uploading sales operations), so a lapsed plan never loses sales data.
+**Since 2026-12-07** the desktop and mobile apps come with the restaurant app add-on of the subscription ([subscriptions.md § Restaurant app add-on](subscriptions.md#restaurant-app-add-on)); the former `desktop_pos` plan feature (Profesyonel + Çoklu Şube) was removed with its `plan_limits` rows.
+
+- **API access** (`AuthenticateDesktopDevice`): the live subscription (trialing, active, past due, grace) has the add-on, else `403 feature_unavailable`; the device is not suspended, else `403 device_suspended`. Routes marked `desktop.device:any-plan` (session info, unpairing, uploading sales operations and the feed) skip both checks, so a lapsed subscription or a suspended device never loses sales data.
+- **Pairing** (`FeatureGate::ensureCanPairDevice()`): the add-on outside grace; during the trial any number of devices in any branch; afterwards only in covered branches (`subscription_restaurant_app_locations`) and per role at most included-per-branch × branches + extras (in-service devices + open codes). In `/app` a refusal is a form message (`desktop.pairing_refused.*`); `/pair` answers `403 feature_unavailable` or `403 device_limit` with `role` and `limit`.
+- **Suspension** (`DeviceAllowanceService`, after every subscription change and covered-branch choice): devices outside the covered branches and over a role's limit get `suspended_at`; devices already in service are kept first, then the most recently seen. Devices that fit again (more devices, another branch choice, back in the trial) are resumed. The owner (or a branch manager) swaps on the devices page ("resume" suspends a device of the same role instead). The checkout page lists the devices a payment would suspend before paying.
 
 ## Endpoints
 
@@ -96,7 +100,20 @@ Request `{"code": "ABCD-EFGH"}`, header `X-Menitra-Desktop: 0.1.0`. Response `20
 
 ### `GET /session`
 
-Same `device`, `tenant`, `location` objects plus `"plan": {"desktop_pos": true}` and `"server_time": "2026-12-03T10:00:00Z"`.
+Same `device`, `tenant`, `location` objects plus `"server_time": "2026-12-03T10:00:00Z"` and:
+
+```json
+"restaurant_app": {
+  "active": true,
+  "unlimited": false,
+  "device_suspended": false,
+  "limits": {"pos": 2, "waiter": 3, "kitchen": 1},
+  "usage": {"pos": 1, "waiter": 3, "kitchen": 0}
+},
+"plan": {"desktop_pos": true}
+```
+
+`limits` are `null` during the trial (unlimited); `usage` counts devices in service. `plan.desktop_pos` is kept for older app versions and equals `restaurant_app.active`.
 
 ## Errors
 
@@ -107,7 +124,9 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 | 401 | `unauthenticated` | Missing, unknown or revoked token |
 | 403 | `tenant_unavailable` | Tenant suspended or deleted |
 | 403 | `location_unavailable` | Branch deleted (an inactive branch — menu hidden from guests — keeps working at the till) |
-| 403 | `feature_unavailable` | Live plan lacks `desktop_pos` |
+| 403 | `feature_unavailable` | No restaurant app add-on in the live subscription (or it ended); at `/pair` also grace or an uncovered branch |
+| 403 | `device_limit` | `/pair`: the role's device limit is reached; extra fields `role` (`pos`/`waiter`/`kitchen`) and `limit` |
+| 403 | `device_suspended` | The device is over the add-on's limits or outside its branches (`any-plan` routes still work) |
 | 422 | `invalid_code` | Unusable pairing code |
 | 422 | `invalid_pin` | Wrong PIN, or unknown / inactive / other branch's staff (same answer) |
 | 429 | `pin_locked` | 5 wrong PINs for this staff member: locked for 2 minutes |
@@ -123,7 +142,7 @@ JSON `{"error": "<code>", "message": "<translated>"}` (validation errors keep La
 
 ## Catalog
 
-`GET /catalog` (phase D3, needs `desktop_pos`) returns the device's branch in one JSON document, built by `DesktopCatalog` through the tenant scope in a fixed number of queries. Names are in the tenant's default language, money in kuruş, VAT in percent.
+`GET /catalog` (phase D3, needs the restaurant app add-on) returns the device's branch in one JSON document, built by `DesktopCatalog` through the tenant scope in a fixed number of queries. Names are in the tenant's default language, money in kuruş, VAT in percent.
 
 ```json
 {
@@ -212,7 +231,7 @@ Phases D5–D6 (built 2026-12-06, requested after "an order from the phone never
 
 `tests/Feature/Desktop/`:
 
-- Pairing: owner/manager create codes, branch staff can't, a manager can't for an unassigned branch, plan without `desktop_pos` can't; a code works once, expires, unknown/used/expired/suspended codes give the same error; the token is stored only as a hash.
+- Pairing: owner/manager create codes, branch staff can't, a manager can't for an unassigned branch, a subscription without the restaurant app add-on can't; a code works once, expires, unknown/used/expired/suspended codes give the same error; the token is stored only as a hash.
 - Auth: missing/unknown/revoked token → 401; suspended tenant → 403 and no context; deleted branch → 403; lost feature → 403 except `any-plan` routes; a device only ever sees its own tenant; no session cookie is set; routes don't exist on tenant subdomains.
 - Page: access by role, pairing action shows the code, revoke action.
 - Master data (`PosMasterDataTest`): VAT and station validation, areas and layout (same-branch only), PIN hashing and confirmation, POS settings menu must be attached, staff page by role, cross-tenant refusals.

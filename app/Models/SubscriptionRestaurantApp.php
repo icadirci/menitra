@@ -52,6 +52,31 @@ class SubscriptionRestaurantApp extends Model
             ->withTimestamps();
     }
 
+    /**
+     * The branches $branches would cover: the covered ones that still exist
+     * while they fit ($app null = none yet), then the tenant's other
+     * branches, the default branch first. Read through the tenant scope.
+     *
+     * @return list<int>
+     */
+    public static function coverage(?self $app, int $branches): array
+    {
+        $keep = $app === null ? [] : array_slice($app->locations()->orderBy('locations.id')->pluck('locations.id')->all(), 0, $branches);
+        $missing = $branches - count($keep);
+
+        if ($missing > 0) {
+            $keep = [...$keep, ...Location::query()
+                ->whereNotIn('id', $keep)
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->limit($missing)
+                ->pluck('id')
+                ->all()];
+        }
+
+        return array_map(intval(...), $keep);
+    }
+
     public function hasPendingChange(): bool
     {
         return $this->pending_branches !== null;

@@ -7,7 +7,6 @@ namespace Tests\Feature\Desktop;
 use App\Enums\DesktopDeviceRole;
 use App\Enums\TenantStatus;
 use App\Exceptions\CrossTenantWriteException;
-use App\Exceptions\PlanLimitExceededException;
 use App\Models\DesktopDevice;
 use App\Models\DesktopPairingCode;
 use App\Models\Location;
@@ -132,12 +131,13 @@ class DesktopPairingTest extends TestCase
         $this->postJson(self::PAIR, [])->assertStatus(422)->assertJsonValidationErrors('code');
     }
 
-    public function test_a_plan_without_desktop_pos_cannot_create_or_redeem_codes(): void
+    public function test_a_subscription_without_the_restaurant_app_cannot_create_codes(): void
     {
         $basic = $this->subscribedTenant('temel');
         $location = $this->location($basic, 'x', true);
 
-        $this->expectException(PlanLimitExceededException::class);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage(__('desktop.pairing_refused.app_required'));
         $this->code($basic, $location);
     }
 

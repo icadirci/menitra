@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Enums\PlanFeature;
 use App\Exceptions\DesktopApiException;
 use App\Models\DesktopDevice;
 use App\Models\Location;
@@ -19,9 +18,11 @@ use Symfony\Component\HttpFoundation\Response;
  * Menitra Desktop API authentication (docs/architecture/desktop-api.md).
  *
  * Bearer device token → device → tenant (must be active) → TenantContext →
- * branch through the tenant scope (must not be deleted) → desktop_pos in the
- * live plan, unless the route is marked `any-plan` (session info, unpairing,
- * uploading sales), so a lapsed plan never loses data.
+ * branch through the tenant scope (must not be deleted) → the restaurant app
+ * add-on in the live subscription (trialing, active, past due, grace) and
+ * the device not suspended (over the add-on's limits), unless the route is
+ * marked `any-plan` (session info, unpairing, uploading sales), so a lapsed
+ * subscription never loses data.
  *
  * The device is available as $request->attributes->get(DesktopDevice::class).
  */
@@ -53,8 +54,12 @@ class AuthenticateDesktopDevice
 
         $location = Location::query()->find($device->location_id) ?? throw DesktopApiException::locationUnavailable();
 
-        if ($mode !== self::ANY_PLAN && ! $this->gate->allows($tenant, PlanFeature::DesktopPos)) {
+        if ($mode !== self::ANY_PLAN && ! $this->gate->restaurantAppActive($tenant)) {
             throw DesktopApiException::featureUnavailable();
+        }
+
+        if ($mode !== self::ANY_PLAN && $device->isSuspended()) {
+            throw DesktopApiException::deviceSuspended();
         }
 
         $this->markSeen($device, self::appVersion($request));

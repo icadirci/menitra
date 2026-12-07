@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use App\Enums\DesktopDeviceRole;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -17,8 +18,9 @@ class DesktopApiException extends HttpException
 {
     /**
      * @param  array<string, mixed>  $replace
+     * @param  array<string, mixed>  $details  extra JSON fields (device_limit: role, limit)
      */
-    public function __construct(int $status, public readonly string $errorCode, array $replace = [])
+    public function __construct(int $status, public readonly string $errorCode, array $replace = [], public readonly array $details = [])
     {
         parent::__construct($status, __("desktop.errors.{$errorCode}", $replace));
     }
@@ -46,6 +48,22 @@ class DesktopApiException extends HttpException
     public static function featureUnavailable(): self
     {
         return new self(403, 'feature_unavailable');
+    }
+
+    /**
+     * Pairing: the role's device limit of the restaurant app add-on is reached.
+     */
+    public static function deviceLimit(DesktopDeviceRole $role, int $limit): self
+    {
+        return new self(403, 'device_limit', ['role' => $role->label(), 'limit' => $limit], ['role' => $role->value, 'limit' => $limit]);
+    }
+
+    /**
+     * The device is paired but over the add-on's limits (or outside its branches).
+     */
+    public static function deviceSuspended(): self
+    {
+        return new self(403, 'device_suspended');
     }
 
     public static function invalidPin(): self
@@ -96,7 +114,7 @@ class DesktopApiException extends HttpException
     public function render(): JsonResponse
     {
         return response()
-            ->json(['error' => $this->errorCode, 'message' => $this->getMessage()], $this->getStatusCode())
+            ->json(['error' => $this->errorCode, 'message' => $this->getMessage(), ...$this->details], $this->getStatusCode())
             ->header('Cache-Control', 'no-store');
     }
 }

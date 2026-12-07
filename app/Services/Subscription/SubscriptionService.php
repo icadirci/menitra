@@ -15,6 +15,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
 use App\Models\SubscriptionRestaurantApp;
 use App\Models\Tenant;
+use App\Services\Desktop\DeviceAllowanceService;
 use App\Support\Billing\RestaurantAppRates;
 use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
@@ -640,7 +641,12 @@ class SubscriptionService
 
             $apply($locked, CarbonImmutable::now());
 
-            DB::afterCommit(fn () => app(FeatureGate::class)->flush());
+            $tenantId = (int) $locked->tenant_id;
+            DB::afterCommit(function () use ($tenantId): void {
+                app(FeatureGate::class)->flush();
+                // Devices over the add-on's limits are suspended, back under them resumed.
+                app(DeviceAllowanceService::class)->syncTenant($tenantId);
+            });
 
             return $locked;
         });
@@ -656,20 +662,7 @@ class SubscriptionService
      */
     private function syncCoveredLocations(SubscriptionRestaurantApp $app): void
     {
-        $keep = array_slice($app->locations()->orderBy('locations.id')->pluck('locations.id')->all(), 0, $app->branches);
-        $missing = $app->branches - count($keep);
-
-        if ($missing > 0) {
-            $keep = [...$keep, ...Location::query()
-                ->whereNotIn('id', $keep)
-                ->orderByDesc('is_default')
-                ->orderBy('id')
-                ->limit($missing)
-                ->pluck('id')
-                ->all()];
-        }
-
-        $app->locations()->sync($keep);
+        $app->locations()->sync(SubscriptionRestaurantApp::coverage($app, $app->branches));
     }
 
     /**

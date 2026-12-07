@@ -7,6 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Enums\BillingInterval;
 use App\Enums\PaymentMethod;
 use App\Exceptions\CheckoutNotAllowedException;
+use App\Models\DesktopDevice;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\RestaurantAppSetting;
@@ -21,6 +22,7 @@ use App\Services\Billing\CheckoutEligibility;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentMethods;
 use App\Services\Billing\UpgradeQuote;
+use App\Services\Desktop\DeviceAllowanceService;
 use App\Services\Marketing\MarketingContent;
 use App\Services\Marketing\PricingPlan;
 use App\Support\Billing\RestaurantAppRates;
@@ -54,6 +56,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
@@ -104,6 +107,9 @@ class Checkout extends Page
     private RestaurantAppSelection|false|null $currentApp = false;
 
     private ?bool $appOffered = null;
+
+    /** @var array<string, Collection<int, DesktopDevice>> */
+    private array $suspensions = [];
 
     private ?BillingCalculator $calculator = null;
 
@@ -324,6 +330,10 @@ class Checkout extends Page
                     ->icon(Heroicon::OutlinedInformationCircle)
                     ->color('gray')
                     ->visible(fn (Get $get): bool => ($locked || (bool) $get('app_enabled')) && $this->maxAppBranches($get('plan')) === 1),
+                Callout::make(__('restaurant_app.checkout.suspend_title'))
+                    ->description(fn (Get $get): ?string => $this->suspensionText($get))
+                    ->warning()
+                    ->visible(fn (Get $get): bool => $this->suspensionText($get) !== null),
                 Text::make(fn (): ?string => $this->pendingAppText())
                     ->icon(Heroicon::OutlinedClock)
                     ->color('warning')
@@ -451,6 +461,37 @@ class Checkout extends Page
         $plan = $this->planByCode($code);
 
         return $plan === null ? null : $this->calculator()->maxAppBranches($plan);
+    }
+
+    /**
+     * Paired devices that would stop working with what this payment buys:
+     * over the per-role limits, outside the covered branches, or all of them
+     * when the add-on is dropped. Professional warning before paying
+     * (decided 2026-12-07); DeviceAllowanceService suspends them once paid.
+     */
+    private function suspensionText(Get $get): ?string
+    {
+        $plan = $this->planByCode($get('plan'));
+
+        if ($plan === null) {
+            return null;
+        }
+
+        $target = $this->targetApp($plan);
+        $key = json_encode($target?->toArray());
+        $devices = $this->suspensions[$key] ??= app(DeviceAllowanceService::class)->wouldSuspend($target);
+
+        if ($devices->isEmpty()) {
+            return null;
+        }
+
+        if ($target === null) {
+            return trans_choice('restaurant_app.checkout.suspend_all', $devices->count(), ['count' => $devices->count()]);
+        }
+
+        return __('restaurant_app.checkout.suspend_some', [
+            'devices' => $devices->map(fn ($device): string => $device->name.' ('.$device->role->label().', '.($device->location?->translate()?->name ?? '').')')->implode(', '),
+        ]);
     }
 
     private function pendingAppText(): ?string

@@ -8,12 +8,15 @@ use App\Enums\ExtraSelectionType;
 use App\Enums\MenuTheme;
 use App\Enums\MenuType;
 use App\Enums\PlanFeature;
+use App\Models\Location;
 use App\Models\LocationItemState;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\Subscription\FeatureGate;
 use App\Services\Subscription\SubscriptionService;
 use App\Services\Themes\ThemeService;
+use App\Support\Billing\RestaurantAppRates;
+use App\Support\Billing\RestaurantAppSelection;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -30,7 +33,8 @@ use Illuminate\Support\Facades\DB;
  * - No memberships and no users: nobody can sign in to these businesses.
  * - A complimentary subscription on the non-public "demo" plan
  *   (SubscriptionService::startComplimentary(), period until ACCESS_UNTIL),
- *   so the lifecycle never moves them to grace. Not a payment flow.
+ *   so the lifecycle never moves them to grace, with the restaurant app
+ *   add-on for every branch (included devices per branch). Not a payment flow.
  * - Idempotent: an existing business (also soft-deleted) is left untouched,
  *   and an existing "demo" plan keeps the limits edited in /admin (it must
  *   keep premium_themes, or saving the showcase themes fails).
@@ -120,7 +124,7 @@ class ShowcaseSeeder extends Seeder
                 $tenant->locales()->create(['locale' => $locale, 'sort_order' => $order]);
             }
 
-            app(SubscriptionService::class)->startComplimentary($tenant, $plan, CarbonImmutable::parse(self::ACCESS_UNTIL, 'UTC'), 'showcase');
+            $subscription = app(SubscriptionService::class)->startComplimentary($tenant, $plan, CarbonImmutable::parse(self::ACCESS_UNTIL, 'UTC'), 'showcase');
             // The service flushes after commit; the seeder's outer transaction is still open.
             app(FeatureGate::class)->flush();
 
@@ -129,6 +133,15 @@ class ShowcaseSeeder extends Seeder
             }
 
             $content();
+
+            // The restaurant app add-on comes with the showcase (complimentary, every branch).
+            app(SubscriptionService::class)->setRestaurantApp(
+                $subscription,
+                RestaurantAppSelection::make(max(1, Location::query()->count())),
+                RestaurantAppRates::current(),
+                'showcase',
+            );
+            app(FeatureGate::class)->flush();
         } finally {
             $context->clear();
         }
