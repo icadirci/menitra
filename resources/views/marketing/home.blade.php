@@ -12,25 +12,8 @@
 
     $trialDays = (int) config('subscriptions.trial_days');
     $cheapest = $plans->sortBy(fn ($plan) => $plan->monthly->minor)->first();
-    $mock = __('marketing.home.hero.mock');
     $demoUrl = MarketingUrl::to('contact').'?subject=demo';
 
-    // Table tile colours (light UI of the till): background, border, text.
-    $tile = [
-        'free' => 'border-[1.5px] border-dashed border-[#C9CDC6] bg-white text-[#17704A]',
-        'busy' => 'border border-[#C9D6F3] bg-[#EEF2FC] text-[#2A55B0]',
-        'kitchen' => 'border border-[#F2CDB8] bg-[#FCEFE7] text-[#A84A1C]',
-        'ready' => 'border border-[#B9E2DF] bg-[#E8F6F5] text-[#0B6E6E]',
-        'bill' => 'border border-[#D9CBF2] bg-[#F3EEFB] text-[#6B3FB0]',
-    ];
-    $deskTables = ['free', 'busy', 'kitchen', 'ready', 'free', 'bill', 'busy', 'free', 'busy', 'free', 'kitchen', 'busy', 'bill', 'ready', 'free'];
-    // Waiter phone tiles: free, busy, needs attention.
-    $phoneTile = [
-        'free' => 'border-[1.5px] border-[#E4E6E1] bg-white text-ink',
-        'busy' => 'bg-forest-700 text-white',
-        'attn' => 'bg-saffron-500 text-ink',
-    ];
-    $phoneTables = [['1', 'free'], ['2', 'busy'], ['3', 'busy'], ['4', 'attn'], ['6', 'busy'], ['7', 'free'], ['9', 'attn'], ['11', 'busy'], ['13', 'busy']];
     $panelTone = ['price' => 'text-saffron-500', 'sold' => 'text-[#F2A7B3]', 'live' => 'text-[#9FD8B8]'];
 @endphp
 
@@ -72,84 +55,9 @@
                 </ul>
             </div>
 
-            {{-- Composition: till window, QR menu phone, waiter phone, sync toasts --}}
+            {{-- Product shot: till, kitchen display, QR menu and waiter app --}}
             <div class="animated fadeIn [animation-delay:200ms] min-w-0 flex-[1_1_560px]">
-                <div class="relative mx-auto h-[540px] w-[600px] max-w-full max-sm:h-[340px] max-sm:origin-top-left max-sm:scale-[0.62]" role="img" aria-label="{{ __('marketing.home.hero.visual_label') }}">
-                    <div class="absolute top-0 right-0 w-[520px] max-w-full overflow-hidden rounded-2xl border border-line bg-white shadow-[0_30px_60px_-30px_rgb(21_25_26/0.35)]" aria-hidden="true">
-                        <div class="flex h-[34px] items-center gap-[7px] bg-ink px-3 text-[11.5px] text-[#C9CDC8]">
-                            <x-ui.logo-mark :size="16" />{{ $mock['window'] }}
-                        </div>
-                        <div class="flex h-[300px]">
-                            <div class="flex w-[52px] flex-col items-center gap-2.5 border-r border-[#E4E6E1] bg-[#F3F4F1] pt-3">
-                                @foreach (range(0, 4) as $i)
-                                    <span @class(['size-7 rounded-[9px]', 'bg-forest-700' => $i === 0, 'bg-[#E4E6E1]' => $i > 0])></span>
-                                @endforeach
-                            </div>
-                            <div class="flex flex-1 flex-col gap-2.5 bg-[#F3F4F1] px-3.5 py-3">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="flex gap-1">
-                                        @foreach ($mock['areas'] as $area)
-                                            <span @class(['rounded-lg px-2.5 py-1 text-[11px] font-bold', 'bg-ink text-white' => $loop->first, 'border border-[#E4E6E1] bg-white text-[#4F5652]' => ! $loop->first])>{{ $area }}</span>
-                                        @endforeach
-                                    </span>
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#E3F3EA] px-2 py-1 text-[11px] font-bold whitespace-nowrap text-[#17704A]"><span class="size-1.5 rounded-full bg-[#17704A]"></span>{{ $mock['synced'] }}</span>
-                                </div>
-                                <div class="grid flex-1 grid-cols-5 gap-2">
-                                    @foreach ($deskTables as $state)
-                                        <span class="flex min-h-[52px] flex-col items-center justify-center rounded-[10px] {{ $tile[$state] }}">
-                                            <strong class="font-display text-[15px]">{{ $loop->iteration }}</strong>
-                                            <span class="text-[10px] font-bold">{{ $mock['status'][$state] }}</span>
-                                        </span>
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="absolute bottom-0 left-0 h-[400px] w-[200px] rounded-[34px] bg-ink p-2 shadow-[0_30px_50px_-24px_rgb(21_25_26/0.5)]" aria-hidden="true">
-                        <div class="flex size-full flex-col overflow-hidden rounded-[27px] bg-[#F7F3EA]">
-                            <div class="flex h-24 flex-col justify-end bg-[#183A4A] px-3.5 pb-2.5 text-[#F7F3EA]">
-                                <span class="font-display text-xl font-bold tracking-[-0.03em]">{{ $mock['venue'] }}</span>
-                                <span class="text-[10px] opacity-80">{{ $mock['venue_kind'] }}</span>
-                            </div>
-                            <div class="flex gap-[5px] px-3 pt-2.5 pb-1.5">
-                                @foreach ($mock['categories'] as $category)
-                                    <span @class(['rounded-full px-2 py-1 text-[10px]', 'bg-[#183A4A] font-bold text-[#F7F3EA]' => $loop->first, 'bg-[#EAE3D3] font-semibold' => ! $loop->first])>{{ $category }}</span>
-                                @endforeach
-                            </div>
-                            @foreach ($mock['items'] as $item)
-                                <div class="flex items-center gap-[9px] px-3 py-[7px]">
-                                    <div @class(['w-[46px] shrink-0 overflow-hidden rounded-[10px]', 'opacity-55' => $item['price'] === null])><x-marketing.dish :kind="$item['dish']" bg="#E5DCC8" pad="8%" /></div>
-                                    <span class="flex min-w-0 flex-col leading-tight">
-                                        <strong class="text-[11.5px]">{{ $item['name'] }}</strong>
-                                        <span @class(['text-[11px] font-bold', 'text-[#A82A3E]' => $item['price'] === null, 'text-[#183A4A]' => $item['price'] !== null])>{{ $item['price'] ?? $mock['sold_out'] }}</span>
-                                    </span>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="absolute bottom-[-10px] left-[218px] h-[300px] w-[180px] rounded-[30px] bg-ink p-[7px] shadow-[0_30px_50px_-24px_rgb(21_25_26/0.5)]" aria-hidden="true">
-                        <div class="flex size-full flex-col gap-2 overflow-hidden rounded-3xl bg-white px-2.5 pt-[22px] pb-2.5">
-                            <span class="font-display text-[17px] font-extrabold tracking-[-0.03em]">{{ $mock['waiter_title'] }}</span>
-                            <span class="rounded-[10px] bg-ink px-2 py-[7px] text-[9.5px] font-bold text-white">{{ $mock['waiter_alert'] }}</span>
-                            <div class="grid grid-cols-3 gap-[5px]">
-                                @foreach ($phoneTables as [$number, $state])
-                                    <span class="flex aspect-square items-center justify-center rounded-[10px] font-display text-[15px] font-extrabold {{ $phoneTile[$state] }}">{{ $number }}</span>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="absolute top-[372px] right-0 hidden w-[186px] flex-col gap-2 sm:flex" aria-hidden="true">
-                        @foreach ($mock['toasts'] as $toast)
-                            <span class="inline-flex items-center gap-[9px] rounded-[14px] border border-line bg-white py-[9px] pr-3 pl-[9px] text-[12.5px] text-[#3A403D] shadow-[0_12px_24px_-14px_rgb(21_25_26/0.35)]">
-                                <span class="inline-flex size-[26px] shrink-0 items-center justify-center rounded-lg bg-forest-100 text-forest-700"><x-ui.icon name="sync" :size="15" :stroke="2.2" /></span>
-                                <span><strong class="text-ink">{{ $toast['strong'] }}</strong> {{ $toast['text'] }}</span>
-                            </span>
-                        @endforeach
-                    </div>
-                </div>
+                <img src="{{ asset('slider.webp') }}" alt="{{ __('marketing.home.hero.visual_label') }}" width="1568" height="1003" fetchpriority="high" decoding="async" class="mx-auto h-auto w-full max-w-[680px] rounded-panel">
             </div>
         </div>
     </section>
@@ -318,21 +226,8 @@
 
             @php($waiter = __('marketing.home.waiter'))
             <div class="flex flex-wrap-reverse items-center gap-[clamp(32px,5vw,72px)]">
-                <div class="flex min-w-0 flex-[1_1_520px] justify-center gap-5 overflow-hidden rounded-panel bg-[#FDF5E6] p-[clamp(24px,3vw,40px)]" data-animate="fadeInUp" aria-hidden="true">
-                    @foreach ($waiter['mock'] as $phone)
-                        <div @class(['h-[400px] w-[200px] shrink-0 rounded-[34px] bg-ink p-2', 'max-sm:hidden' => ! $loop->first])>
-                            <div class="flex size-full flex-col gap-2.5 overflow-hidden rounded-[27px] bg-white px-3 pt-[30px] pb-3">
-                                <span class="text-[10.5px] text-[#6A716D]">{{ $phone['kicker'] }}</span>
-                                <strong class="font-display text-[22px] leading-none tracking-[-0.03em]">{{ $phone['title'] }}</strong>
-                                <div class="grid grid-cols-2 gap-1.5">
-                                    @foreach ($phone['tiles'] as [$name, $status, $state])
-                                        <span class="flex min-h-[52px] flex-col justify-between rounded-xl px-2 py-[7px] {{ $phoneTile[$state] }}"><strong class="text-[11.5px]">{{ $name }}</strong><span class="text-[10px]">{{ $status }}</span></span>
-                                    @endforeach
-                                </div>
-                                <span class="mt-auto flex h-10 items-center justify-center rounded-xl bg-forest-700 text-xs font-extrabold text-white">{{ $phone['cta'] }}</span>
-                            </div>
-                        </div>
-                    @endforeach
+                <div class="min-w-0 flex-[1_1_520px]" data-animate="fadeInUp" aria-hidden="true">
+                    <img src="{{ asset('iphone-screen-home-page.webp') }}" alt="" width="1506" height="1044" loading="lazy" decoding="async" class="h-auto w-full rounded-panel">
                 </div>
                 <div class="flex min-w-0 flex-[1_1_400px] flex-col gap-[18px]" data-animate="fadeInUp" data-animate-delay="100">
                     <span class="text-sm font-bold text-forest-700">{{ $waiter['kicker'] }}</span>

@@ -27,8 +27,6 @@
         'bill' => 'border border-[#D9CBF2] bg-[#F3EEFB] text-[#6B3FB0]',
     ];
     $floor = [['free', ''], ['busy', '₺640'], ['kitchen', '₺2.180'], ['ready', '₺1.560'], ['free', ''], ['bill', '₺4.920'], ['busy', '₺3.870'], ['free', ''], ['busy', '₺980'], ['free', ''], ['kitchen', '₺6.340'], ['free', ''], ['bill', '₺4.500'], ['ready', ''], ['busy', '₺1.240'], ['free', ''], ['busy', '₺2.310'], ['free', '']];
-    $phoneTile = ['free' => 'border-[1.5px] border-[#E4E6E1] bg-white text-ink', 'busy' => 'bg-forest-700 text-white', 'attn' => 'bg-saffron-500 text-ink'];
-    $waiterTiles = [['1', 'free'], ['2', 'busy'], ['3', 'busy'], ['4', 'attn'], ['5', 'busy'], ['6', 'attn'], ['7', 'busy'], ['8', 'free'], ['9', 'attn'], ['10', 'free'], ['11', 'busy'], ['13', 'busy']];
     $kdsTone = ['new' => 'border-saffron-500 text-saffron-500', 'prep' => 'border-[#6FA8FF] text-[#6FA8FF]', 'ready' => 'border-[#5FD39A] text-[#5FD39A]'];
     $visualBg = ['qr' => 'bg-[#EEE7DA]', 'kasa' => 'bg-forest-100', 'garson' => 'bg-[#FDF5E6]', 'mutfak' => 'bg-[#E8E9E5]', 'panel' => 'bg-forest-100'];
 @endphp
@@ -53,7 +51,7 @@
 
     {{-- Section links --}}
     <nav aria-label="{{ $copy['subnav_label'] }}" class="sticky top-[76px] z-30 border-y border-line bg-paper/95 px-5 backdrop-blur sm:px-6">
-        <div class="mx-auto flex max-w-[1200px] gap-1 overflow-x-auto py-2.5">
+        <div class="mx-auto flex max-w-[1200px] relative gap-1 overflow-x-auto py-2.5">
             @foreach ($copy['subnav'] as $anchor => $label)
                 <a href="#{{ $anchor }}" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-input px-3 text-[15px] font-semibold whitespace-nowrap text-graphite no-underline hover:bg-white hover:text-ink">
                     <span @class(['size-2 rounded-full', 'bg-forest-700' => $onEveryPlan[$anchor], 'bg-saffron-500' => ! $onEveryPlan[$anchor]])></span>{{ $label }}
@@ -80,7 +78,7 @@
                         <p class="text-[17px] text-pretty text-[#4C514E]">{{ $section['body'] }}</p>
                     </div>
 
-                    <div class="flex min-h-[380px] min-w-0 flex-[1_1_540px] items-center justify-center overflow-hidden rounded-panel p-[clamp(20px,3vw,36px)] {{ $visualBg[$id] }}" data-animate="fadeInUp" data-animate-delay="100" aria-hidden="true">
+                    <div @class(['flex min-w-0 flex-[1_1_540px] items-center justify-center overflow-hidden rounded-panel', $visualBg[$id], 'min-h-[380px] p-[clamp(20px,3vw,36px)]' => $id !== 'garson']) data-animate="fadeInUp" data-animate-delay="100" aria-hidden="true">
                         @switch($id)
                             @case('qr')
                                 <div class="flex items-end justify-center gap-4">
@@ -126,20 +124,7 @@
                                 @break
 
                             @case('garson')
-                                <div class="relative">
-                                    <div class="h-[420px] w-[210px] rounded-[34px] bg-ink p-2">
-                                        <div class="flex size-full flex-col gap-2.5 overflow-hidden rounded-[27px] bg-white px-3 pt-[30px] pb-3">
-                                            <strong class="font-display text-[22px] tracking-[-0.03em]">{{ $mock['waiter_title'] }}</strong>
-                                            <span class="flex items-center justify-between gap-2 rounded-[10px] bg-ink px-2.5 py-2 text-[10px] font-bold text-white"><span>{{ $mock['waiter_alert'] }}</span><span class="rounded-md bg-saffron-500 px-1.5 py-0.5 text-ink">{{ $mock['waiter_alert_action'] }}</span></span>
-                                            <div class="grid grid-cols-3 gap-1.5">
-                                                @foreach ($waiterTiles as [$number, $state])
-                                                    <span class="flex aspect-square items-center justify-center rounded-xl font-display text-base font-extrabold {{ $phoneTile[$state] }}">{{ $number }}</span>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <span class="absolute -right-24 bottom-16 flex flex-col rounded-[14px] border border-line bg-white px-3.5 py-2.5 text-[12.5px] shadow-[0_12px_24px_-14px_rgb(21_25_26/0.35)] max-sm:hidden"><strong>{{ $mock['waiter_toast'] }}</strong><span class="text-[#6B706D]">{{ $mock['waiter_toast_sub'] }}</span></span>
-                                </div>
+                                <img src="{{ asset('urunler.webp') }}" alt="" width="1131" height="1391" loading="lazy" decoding="async" class="h-auto max-h-[560px] w-full object-cover">
                                 @break
 
                             @case('mutfak')
@@ -249,7 +234,7 @@
                 <h2 class="font-display text-[clamp(32px,3.6vw,48px)] leading-[1.02] font-bold tracking-[-0.04em]">{{ $copy['compare']['title'] }}</h2>
                 <p class="mx-auto max-w-[620px] text-[17px] text-[#4C514E]">{{ $copy['compare']['lead'] }}</p>
             </div>
-            <div class="overflow-x-auto rounded-3xl border border-line bg-white" data-animate="fadeInUp" role="region" aria-label="{{ $copy['compare']['label'] }}" tabindex="0">
+            <div class="relative overflow-x-auto rounded-3xl border border-line bg-white" data-animate="fadeInUp" role="region" aria-label="{{ $copy['compare']['label'] }}" tabindex="0">
                 <table class="w-full min-w-[520px] border-collapse text-[15px]">
                     <caption class="sr-only">{{ $copy['compare']['label'] }}</caption>
                     <thead class="bg-paper">

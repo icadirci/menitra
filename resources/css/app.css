@@ -105,6 +105,8 @@
 @layer base {
     body {
         -webkit-font-smoothing: antialiased;
+        /* Guard against sideways scrolling on phones; clip (not hidden) keeps sticky headers working. */
+        overflow-x: clip;
     }
 
     [x-cloak] {

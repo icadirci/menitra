@@ -294,28 +294,7 @@ return [
             'qr_only' => 'Sadece QR menü mü lazım?',
             'qr_only_price' => 'Paketler aylık :price ile başlıyor.',
             'trust' => ['Kurulum ücreti yok', 'Kredi kartı gerekmez', 'Türkçe destek'],
-            'visual_label' => 'Menitra kasa uygulaması, QR menü ve garson uygulaması birlikte çalışıyor',
-            'mock' => [
-                'window' => 'Menitra Kasa — Salon',
-                'synced' => 'Senkron · az önce',
-                'areas' => ['Salon', 'Teras', 'Bahçe'],
-                'status' => ['free' => 'Boş', 'busy' => 'Dolu', 'kitchen' => 'Mutfakta', 'ready' => 'Hazır', 'bill' => 'Hesap'],
-                'venue' => 'Lodos',
-                'venue_kind' => 'Balık & Meze',
-                'categories' => ['Ana yemek', 'Meze', 'İçecek'],
-                'items' => [
-                    ['dish' => 'plate', 'name' => 'Izgara levrek', 'price' => '₺1.500'],
-                    ['dish' => 'salad', 'name' => 'Mevsim salatası', 'price' => '₺260'],
-                    ['dish' => 'wine', 'name' => 'Ev şarabı, kadeh', 'price' => null],
-                ],
-                'sold_out' => 'Tükendi',
-                'waiter_title' => 'Masalar',
-                'waiter_alert' => 'Masa 9 · garson çağırıyor',
-                'toasts' => [
-                    ['strong' => 'Levrek ₺1.500', 'text' => 'oldu · her yerde güncellendi'],
-                    ['strong' => 'Masa 4', 'text' => 'hazır · garsona bildirildi'],
-                ],
-            ],
+            'visual_label' => 'Menitra kasa uygulaması, mutfak ekranı, QR menü ve garson uygulaması birlikte çalışıyor',
         ],
         'paths' => [
             'eyebrow' => 'İhtiyacına göre başla',
@@ -415,20 +394,6 @@ return [
                 'PIN ile hızlı vardiya girişi',
             ],
             'link' => 'Garson uygulamasını incele',
-            'mock' => [
-                [
-                    'kicker' => 'Akşam vardiyası',
-                    'title' => 'Masalar',
-                    'cta' => 'Masa 13 · Ürün ekle',
-                    'tiles' => [['Masa 4', 'Yemek hazır', 'attn'], ['Masa 9', 'Çağırıyor', 'attn'], ['Masa 11', '₺2.340', 'busy'], ['Masa 13', '₺4.500', 'busy'], ['Masa 10', 'Boş', 'free'], ['Masa 14', 'Hesap', 'attn']],
-                ],
-                [
-                    'kicker' => 'Masa 13 · 4 kişi',
-                    'title' => '₺4.500',
-                    'cta' => 'Mutfağa gönder',
-                    'tiles' => [['Levrek', '₺1.500', 'busy'], ['Çupra', '₺1.400', 'free'], ['Roka', '₺260', 'free'], ['Ayran', '₺90', 'free'], ['Su', '₺40', 'busy'], ['Helva', '₺260', 'free']],
-                ],
-            ],
         ],
         'trio' => [
             ['icon' => 'kitchen', 'title' => 'Mutfak ekranı', 'body' => 'Siparişler istasyonlara göre sırayla düşer; aşçı “hazır” deyince garsona haber gider. Kağıt fiş biter.', 'tag' => 'Restoran uygulamasıyla', 'page' => 'products', 'fragment' => 'mutfak'],
@@ -534,11 +499,6 @@ return [
             'floor_title' => 'Menitra Kasa · Masa planı',
             'floor_status' => 'Bağlı',
             'legend' => ['free' => 'Boş', 'busy' => 'Dolu', 'kitchen' => 'Mutfakta', 'ready' => 'Hazır', 'bill' => 'Hesap istedi'],
-            'waiter_title' => 'Masalar',
-            'waiter_alert' => 'Masa 4 · yemek hazır',
-            'waiter_alert_action' => 'Teslim ettim',
-            'waiter_toast' => 'Masa 6 hesap istedi',
-            'waiter_toast_sub' => 'şimdi',
             'kds' => [
                 ['title' => 'Yeni', 'tone' => 'new', 'tickets' => [['Masa 9', '1 dk', ['2× Haydari', '1× Kalamar tava']], ['Masa 2', '3 dk', ['1× Balık güveç']]]],
                 ['title' => 'Hazırlanıyor', 'tone' => 'prep', 'tickets' => [['Masa 13', '12 dk', ['2× Levrek ızgara', 'Az soslu']], ['Masa 3', '19 dk', ['1× Ahtapot']]]],

@@ -294,28 +294,7 @@ return [
             'qr_only' => 'Only need a QR menu?',
             'qr_only_price' => 'Plans start at :price a month.',
             'trust' => ['No setup fee', 'No credit card needed', 'Support in Turkish and English'],
-            'visual_label' => 'The Menitra till, QR menu and waiter app working together',
-            'mock' => [
-                'window' => 'Menitra Till — Dining room',
-                'synced' => 'Synced · just now',
-                'areas' => ['Dining room', 'Terrace', 'Garden'],
-                'status' => ['free' => 'Free', 'busy' => 'Seated', 'kitchen' => 'Cooking', 'ready' => 'Ready', 'bill' => 'Bill'],
-                'venue' => 'Lodos',
-                'venue_kind' => 'Fish & Meze',
-                'categories' => ['Mains', 'Meze', 'Drinks'],
-                'items' => [
-                    ['dish' => 'plate', 'name' => 'Grilled sea bass', 'price' => '₺1,500'],
-                    ['dish' => 'salad', 'name' => 'Seasonal salad', 'price' => '₺260'],
-                    ['dish' => 'wine', 'name' => 'House wine, glass', 'price' => null],
-                ],
-                'sold_out' => 'Sold out',
-                'waiter_title' => 'Tables',
-                'waiter_alert' => 'Table 9 · calling a waiter',
-                'toasts' => [
-                    ['strong' => 'Sea bass ₺1,500', 'text' => '· updated everywhere'],
-                    ['strong' => 'Table 4', 'text' => 'is ready · waiter notified'],
-                ],
-            ],
+            'visual_label' => 'The Menitra till, kitchen display, QR menu and waiter app working together',
         ],
         'paths' => [
             'eyebrow' => 'Start with what you need',
@@ -415,20 +394,6 @@ return [
                 'Quick shift sign-in with a PIN',
             ],
             'link' => 'Explore the waiter app',
-            'mock' => [
-                [
-                    'kicker' => 'Evening shift',
-                    'title' => 'Tables',
-                    'cta' => 'Table 13 · Add items',
-                    'tiles' => [['Table 4', 'Food ready', 'attn'], ['Table 9', 'Calling', 'attn'], ['Table 11', '₺2,340', 'busy'], ['Table 13', '₺4,500', 'busy'], ['Table 10', 'Free', 'free'], ['Table 14', 'Bill', 'attn']],
-                ],
-                [
-                    'kicker' => 'Table 13 · 4 guests',
-                    'title' => '₺4,500',
-                    'cta' => 'Send to kitchen',
-                    'tiles' => [['Sea bass', '₺1,500', 'busy'], ['Sea bream', '₺1,400', 'free'], ['Rocket', '₺260', 'free'], ['Ayran', '₺90', 'free'], ['Water', '₺40', 'busy'], ['Halva', '₺260', 'free']],
-                ],
-            ],
         ],
         'trio' => [
             ['icon' => 'kitchen', 'title' => 'Kitchen display', 'body' => 'Orders arrive in order, by station; when the cook marks one ready, the waiter is told. No more paper tickets.', 'tag' => 'With the restaurant app', 'page' => 'products', 'fragment' => 'mutfak'],
@@ -534,11 +499,6 @@ return [
             'floor_title' => 'Menitra Till · Floor plan',
             'floor_status' => 'Connected',
             'legend' => ['free' => 'Free', 'busy' => 'Seated', 'kitchen' => 'Cooking', 'ready' => 'Ready', 'bill' => 'Bill requested'],
-            'waiter_title' => 'Tables',
-            'waiter_alert' => 'Table 4 · food ready',
-            'waiter_alert_action' => 'Delivered',
-            'waiter_toast' => 'Table 6 asked for the bill',
-            'waiter_toast_sub' => 'now',
             'kds' => [
                 ['title' => 'New', 'tone' => 'new', 'tickets' => [['Table 9', '1 min', ['2× Haydari', '1× Fried calamari']], ['Table 2', '3 min', ['1× Fish stew']]]],
                 ['title' => 'Cooking', 'tone' => 'prep', 'tickets' => [['Table 13', '12 min', ['2× Grilled sea bass', 'Light sauce']], ['Table 3', '19 min', ['1× Octopus']]]],

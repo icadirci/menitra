@@ -340,7 +340,7 @@
         <section id="compare" class="scroll-mt-20 border-y border-line bg-white px-5 py-[clamp(56px,7vw,96px)] sm:px-6">
             <div class="mx-auto flex max-w-[1200px] flex-col gap-8">
                 <h2 class="font-display text-[clamp(30px,3.4vw,44px)] leading-[1.06] font-bold tracking-[-0.03em]" data-animate="fadeInUp">{{ __('marketing.pricing_page.compare.title') }}</h2>
-                <div class="overflow-x-auto rounded-[20px] border border-line" data-animate="fadeInUp" data-animate-delay="100" role="region" aria-label="{{ __('marketing.pricing_page.compare.label') }}" tabindex="0">
+                <div class="relative overflow-x-auto rounded-[20px] border border-line" data-animate="fadeInUp" data-animate-delay="100" role="region" aria-label="{{ __('marketing.pricing_page.compare.label') }}" tabindex="0">
                     <table class="w-full border-collapse text-[15px]" style="min-width: {{ 240 + $plans->count() * 150 }}px">
                         <caption class="sr-only">{{ __('marketing.pricing_page.compare.label') }}</caption>
                         <thead class="bg-paper">
