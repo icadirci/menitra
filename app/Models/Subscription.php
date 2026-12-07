@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Tenant-owned. State changes go only through SubscriptionService, so no
@@ -44,6 +45,14 @@ class Subscription extends Model
     public function events(): HasMany
     {
         return $this->hasMany(SubscriptionEvent::class);
+    }
+
+    /**
+     * The restaurant app add-on (none = not taken).
+     */
+    public function restaurantApp(): HasOne
+    {
+        return $this->hasOne(SubscriptionRestaurantApp::class);
     }
 
     public function isLive(): bool

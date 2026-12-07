@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Pricing of the "Restoran & Kafe Uygulaması" add-on (platform data, single
  * row id = 1), edited in /admin by super admins (RestaurantAppSettingPolicy).
- * Monthly amounts per branch in kuruş, KDV-inclusive. Shown on the marketing
- * site only; billing doesn't charge the add-on yet.
+ * Monthly amounts in kuruş, KDV-inclusive: monthly_amount for the first
+ * branch, additional_branch_amount for each further one. Checkout copies
+ * them (RestaurantAppRates) into what a subscription bought.
  */
 class RestaurantAppSetting extends Model
 {
@@ -22,6 +23,7 @@ class RestaurantAppSetting extends Model
         'is_public',
         'is_early_access',
         'monthly_amount',
+        'additional_branch_amount',
         'extra_pos_amount',
         'extra_waiter_amount',
         'extra_kitchen_amount',
@@ -41,6 +43,7 @@ class RestaurantAppSetting extends Model
         'is_public' => true,
         'is_early_access' => true,
         'monthly_amount' => 99_900,
+        'additional_branch_amount' => 74_900,
         'extra_pos_amount' => 24_900,
         'extra_waiter_amount' => 6_900,
         'extra_kitchen_amount' => 14_900,
@@ -57,6 +60,7 @@ class RestaurantAppSetting extends Model
             'is_public' => 'boolean',
             'is_early_access' => 'boolean',
             'monthly_amount' => 'integer',
+            'additional_branch_amount' => 'integer',
             'extra_pos_amount' => 'integer',
             'extra_waiter_amount' => 'integer',
             'extra_kitchen_amount' => 'integer',

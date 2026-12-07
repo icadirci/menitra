@@ -13,6 +13,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Tenant-owned record of one checkout (docs/architecture/subscriptions.md § Payments).
@@ -86,6 +87,14 @@ class Payment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * What the payment bought of the restaurant app add-on (none = not included).
+     */
+    public function restaurantApp(): HasOne
+    {
+        return $this->hasOne(PaymentRestaurantApp::class);
     }
 
     /**

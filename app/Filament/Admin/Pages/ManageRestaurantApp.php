@@ -26,8 +26,9 @@ use UnitEnum;
 
 /**
  * Prices of the "Restoran & Kafe Uygulaması" add-on shown on the marketing
- * site. Super admins only (RestaurantAppSettingPolicy), checked in
- * canAccess() and again in save(). Billing doesn't charge the add-on yet.
+ * site and charged at checkout (new purchases; running periods keep the rates
+ * they were bought at). Super admins only (RestaurantAppSettingPolicy),
+ * checked in canAccess() and again in save().
  */
 class ManageRestaurantApp extends Page
 {
@@ -107,6 +108,10 @@ class ManageRestaurantApp extends Page
                                     $fail(__('restaurant_app.admin.monthly_amount_positive'));
                                 }
                             }),
+                        MoneyInput::make('additional_branch_amount')
+                            ->label(__('restaurant_app.admin.additional_branch_amount'))
+                            ->helperText(__('restaurant_app.admin.additional_branch_amount_help'))
+                            ->required(),
                         TextInput::make('yearly_months')
                             ->label(__('restaurant_app.admin.yearly_months'))
                             ->helperText(__('restaurant_app.admin.yearly_months_help'))

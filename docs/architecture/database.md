@@ -2,7 +2,7 @@
 
 > Status: **Approved — v0.4** (2026-11-15: `tenant_locales` without `is_default`, `location_item_states.sold_out_until`, `PlanFeature::max_qr_codes`). v0.3: platform roles, `TenantRole.branch_staff`, `location_user`.
 >
-> **Implemented so far:** `users.platform_role`, `tenants`, `tenant_translations`, `tenant_locales`, `tenant_user`, `locations`, `location_translations`, `location_opening_hours`, `location_special_hours`, `location_user`, `location_item_states`, `location_menu_hours`, `menu_categories` (+ translations), `menu_items` (+ translations), `menu_item_allergens`, `menu_item_dietary_labels`, `menu_item_variants` (+ translations), `extra_groups` (+ translations), `extras` (+ translations), `menu_item_extra_group`, `qr_codes` (+ `location_table_id`), `location_tables`, `menus`, `menu_translations`, `location_menu`, `plans` (+ `is_featured`), `plan_translations`, `plan_prices`, `plan_limits`, `subscriptions` (+ `plan_price_id`), `subscription_events`, `faqs`, `faq_translations`, `testimonials`, `testimonial_translations`, `site_settings`, `site_setting_translations`, `tenant_invitations`, `tenant_invitation_location`, `tenant_billing_profiles`, `payments`, `billing_reminders`. The rest of this document is the approved target schema. PostgreSQL. Every change goes through a migration; this document must be updated with it.
+> **Implemented so far:** `users.platform_role`, `tenants`, `tenant_translations`, `tenant_locales`, `tenant_user`, `locations`, `location_translations`, `location_opening_hours`, `location_special_hours`, `location_user`, `location_item_states`, `location_menu_hours`, `menu_categories` (+ translations), `menu_items` (+ translations), `menu_item_allergens`, `menu_item_dietary_labels`, `menu_item_variants` (+ translations), `extra_groups` (+ translations), `extras` (+ translations), `menu_item_extra_group`, `qr_codes` (+ `location_table_id`), `location_tables`, `menus`, `menu_translations`, `location_menu`, `plans` (+ `is_featured`), `plan_translations`, `plan_prices`, `plan_limits`, `subscriptions` (+ `plan_price_id`), `subscription_events`, `faqs`, `faq_translations`, `testimonials`, `testimonial_translations`, `site_settings`, `site_setting_translations`, `tenant_invitations`, `tenant_invitation_location`, `tenant_billing_profiles`, `payments`, `billing_reminders`, `subscription_restaurant_apps`, `subscription_restaurant_app_locations`, `payment_restaurant_apps`. The rest of this document is the approved target schema. PostgreSQL. Every change goes through a migration; this document must be updated with it.
 
 ## Contents
 
@@ -148,9 +148,12 @@
 | `plan_limits` | `plan_id` FK cascade, `feature` (`PlanFeature`), `limit_value` int nullable (null = unlimited; 0/1 for boolean features) | unique (`plan_id`, `feature`); check `limit_value IS NULL OR limit_value >= 0`. A missing row means the feature isn't included |
 | `subscriptions` 🔒 | `plan_id`, `plan_price_id` nullable FK restrict (null during trials), `status` (`SubscriptionStatus`), `trial_ends_at`, `current_period_starts_at`, `current_period_ends_at`, `cancel_at_period_end`, `canceled_at`, `grace_ends_at`, `ended_at`, `provider` nullable, `provider_reference` nullable | partial unique (`tenant_id`) where `ended_at IS NULL`; index (`status`, `current_period_ends_at`) |
 | `subscription_events` 🔒 | `subscription_id`, `type` (`SubscriptionEventType`), `from_status`, `to_status`, `meta` jsonb, `occurred_at` | Append-only; index (`subscription_id`, `occurred_at`) |
+| `subscription_restaurant_apps` 🔒 | Restaurant app add-on of a subscription (no row = not taken): `subscription_id` (composite FK cascade, unique), quantities `branches` (1–50), `extra_pos`, `extra_waiter`, `extra_kitchen` (0–50), the rates copied at purchase (`first_branch_amount`, `additional_branch_amount`, `extra_{pos,waiter,kitchen}_amount` kuruş/month, `included_pos_devices`, `included_waiter_devices`, `included_kitchen_displays`, `yearly_months`, `currency`), a decrease for the period end `pending_branches` (0 = removal), `pending_extra_{pos,waiter,kitchen}` | checks on quantities and rates; pending columns all set or all null (`num_nulls`). Written only by `SubscriptionService` |
+| `subscription_restaurant_app_locations` 🔒 | `subscription_restaurant_app_id`, `location_id` (pivot model `SubscriptionRestaurantAppLocation`) | unique (`subscription_restaurant_app_id`, `location_id`); composite FKs to both (cascade) |
 
 | `tenant_billing_profiles` 🔒 | one per tenant (`UNIQUE tenant_id`): `type` (`BillingProfileType`), `name`, `tax_office` nullable, `tax_id` (**encrypted**, TCKN/VKN), `email`, `phone` nullable (E.164), `address`, `city`, `district` nullable, `postal_code` nullable | — |
 | `payments` 🔒 | `public_id` ULID (iyzico conversationId / basketId), `subscription_id` nullable (composite FK, set on success), `plan_id`, `plan_price_id` (FK restrict), `user_id` nullable (who started it), `interval`, `kind` (`PaymentKind`, on success), `status` (`PaymentStatus`), `currency`, `base_amount`, `extra_locations`, `extra_location_amount` nullable, `amount` (kuruş), `provider`, `provider_token` unique nullable, `provider_payment_id` unique nullable, `period_starts_at` / `period_ends_at`, masked card (`card_association`, `card_family`, `card_last_four`), `credit_amount` / `prorated_days` nullable (upgrades), `failure_code` / `failure_message`, `billing_details` (**encrypted** snapshot), `receipt_number` unique nullable, `paid_at`, `failed_at` | index (`tenant_id`, `created_at`), (`status`, `created_at`) |
+| `payment_restaurant_apps` 🔒 | What a payment bought of the add-on: `payment_id` (composite FK cascade, unique), the same quantity and rate columns as `subscription_restaurant_apps`, `amount` (the add-on's part for all periods, before an upgrade credit) | same checks; applied as stored on success (card and bank transfer alike) |
 | `billing_reminders` 🔒 | `subscription_id` (composite FK), `type` (`BillingReminderType`), `boundary_at`, `days_before`, `sent_at` | unique (`subscription_id`, `type`, `boundary_at`, `days_before`) |
 
 Subscription semantics are in [subscriptions.md](subscriptions.md).
@@ -209,6 +212,9 @@ Composite foreign keys:
 | `location_tables` | `locations (tenant_id, id)` |
 | `qr_codes` | `locations (tenant_id, id)`; `menus (tenant_id, id)`, nullable, `MATCH SIMPLE` so it's skipped when null; `(tenant_id, location_id, location_table_id) → location_tables (tenant_id, location_id, id)`, nullable, `MATCH SIMPLE`, `ON DELETE CASCADE` — a table code can only belong to its table's branch |
 | `subscription_events` | `subscriptions (tenant_id, id)` |
+| `subscription_restaurant_apps` | `subscriptions (tenant_id, id)` |
+| `subscription_restaurant_app_locations` | `subscription_restaurant_apps (tenant_id, id)`, `locations (tenant_id, id)` |
+| `payment_restaurant_apps` | `payments (tenant_id, id)` |
 
 **Translation tables have no `tenant_id`.** Each row references exactly one parent through a plain FK with `ON DELETE CASCADE`. There is no second reference that could disagree with the parent's tenant, so isolation is inherited from the parent.
 
@@ -216,7 +222,7 @@ Composite foreign keys:
 - A `qr_codes.menu_id` must be attached to its `location_id` through `location_menu`. At redirect time it falls back to the location page if not.
 - A rendered item's category must belong to the menu being rendered.
 - At most one default variant per item (also a partial unique index; `MenuContentService` clears the previous default first).
-- Pivots that carry `tenant_id` and are written through relations use pivot models with `BelongsToTenant` (`LocationMenu`, `MenuItemExtraGroup`), which set `tenant_id` from the context; relations don't use `withPivotValue('tenant_id')`, so they stay eager-loadable.
+- Pivots that carry `tenant_id` and are written through relations use pivot models with `BelongsToTenant` (`LocationMenu`, `MenuItemExtraGroup`, `SubscriptionRestaurantAppLocation`), which set `tenant_id` from the context; relations don't use `withPivotValue('tenant_id')`, so they stay eager-loadable.
 
 ## Translations
 

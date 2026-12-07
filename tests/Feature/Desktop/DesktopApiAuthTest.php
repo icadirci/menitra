@@ -54,18 +54,18 @@ class DesktopApiAuthTest extends TestCase
         return $this->postJson('http://localhost/api/desktop/v1/pair', ['code' => $code])->assertCreated()->json('token');
     }
 
-    private function session(?string $token, string $method = 'get'): TestResponse
+    private function sessionRequest(?string $token, string $method = 'get'): TestResponse
     {
         $headers = $token === null ? [] : ['Authorization' => 'Bearer '.$token];
 
-        return $this->{$method.'Json'}(self::SESSION, [], $headers);
+        return $this->json(strtoupper($method), self::SESSION, [], $headers);
     }
 
     public function test_a_paired_device_reads_its_session(): void
     {
         $token = $this->token();
 
-        $this->session($token)
+        $this->sessionRequest($token)
             ->assertOk()
             ->assertJsonPath('tenant.slug', 'konak')
             ->assertJsonPath('location.id', $this->moda->getKey())
@@ -78,7 +78,7 @@ class DesktopApiAuthTest extends TestCase
     public function test_missing_malformed_and_unknown_tokens_are_unauthenticated(): void
     {
         foreach ([null, 'garbage', 'mdt_'.str_repeat('a', 48)] as $token) {
-            $this->session($token)->assertUnauthorized()->assertJsonPath('error', 'unauthenticated');
+            $this->sessionRequest($token)->assertUnauthorized()->assertJsonPath('error', 'unauthenticated');
         }
     }
 
@@ -86,9 +86,9 @@ class DesktopApiAuthTest extends TestCase
     {
         $token = $this->token();
 
-        $this->session($token, 'delete')->assertNoContent();
+        $this->sessionRequest($token, 'delete')->assertNoContent();
 
-        $this->session($token)->assertUnauthorized();
+        $this->sessionRequest($token)->assertUnauthorized();
         $this->assertNotNull(DesktopDevice::withoutTenantScope()->sole()->revoked_at);
     }
 
@@ -97,7 +97,7 @@ class DesktopApiAuthTest extends TestCase
         $token = $this->token();
         $this->tenant->forceFill(['status' => TenantStatus::Suspended])->save();
 
-        $this->session($token)->assertForbidden()->assertJsonPath('error', 'tenant_unavailable');
+        $this->sessionRequest($token)->assertForbidden()->assertJsonPath('error', 'tenant_unavailable');
         $this->assertFalse(app(TenantContext::class)->check());
     }
 
@@ -106,7 +106,7 @@ class DesktopApiAuthTest extends TestCase
         $token = $this->token();
         $this->tenant->delete();
 
-        $this->session($token)->assertUnauthorized();
+        $this->sessionRequest($token)->assertUnauthorized();
     }
 
     public function test_a_deleted_branch_is_refused(): void
@@ -114,7 +114,7 @@ class DesktopApiAuthTest extends TestCase
         $token = $this->token();
         $this->inTenant($this->tenant, fn () => $this->moda->delete());
 
-        $this->session($token)->assertForbidden()->assertJsonPath('error', 'location_unavailable');
+        $this->sessionRequest($token)->assertForbidden()->assertJsonPath('error', 'location_unavailable');
     }
 
     public function test_session_and_unpairing_work_after_the_plan_lapsed(): void
@@ -124,8 +124,8 @@ class DesktopApiAuthTest extends TestCase
         $this->inTenant($this->tenant, fn () => Subscription::query()->update(['ended_at' => now()]));
         app(FeatureGate::class)->flush();
 
-        $this->session($token)->assertOk()->assertJsonPath('plan.desktop_pos', false);
-        $this->session($token, 'delete')->assertNoContent();
+        $this->sessionRequest($token)->assertOk()->assertJsonPath('plan.desktop_pos', false);
+        $this->sessionRequest($token, 'delete')->assertNoContent();
     }
 
     public function test_a_device_only_ever_sees_its_own_tenant(): void
@@ -136,12 +136,12 @@ class DesktopApiAuthTest extends TestCase
         $mine = $this->token();
         $theirs = $this->token($other, $otherBranch);
 
-        $this->session($mine)->assertJsonPath('tenant.slug', 'konak')->assertJsonPath('location.id', $this->moda->getKey());
-        $this->session($theirs)->assertJsonPath('tenant.slug', 'baska')->assertJsonPath('location.id', $otherBranch->getKey());
+        $this->sessionRequest($mine)->assertJsonPath('tenant.slug', 'konak')->assertJsonPath('location.id', $this->moda->getKey());
+        $this->sessionRequest($theirs)->assertJsonPath('tenant.slug', 'baska')->assertJsonPath('location.id', $otherBranch->getKey());
 
         // Unpairing one device never touches the other tenant's.
-        $this->session($mine, 'delete')->assertNoContent();
-        $this->session($theirs)->assertOk();
+        $this->sessionRequest($mine, 'delete')->assertNoContent();
+        $this->sessionRequest($theirs)->assertOk();
     }
 
     public function test_last_seen_and_version_are_recorded(): void
@@ -163,7 +163,7 @@ class DesktopApiAuthTest extends TestCase
 
     public function test_no_session_cookie_is_ever_set(): void
     {
-        $response = $this->session($this->token())->assertOk();
+        $response = $this->sessionRequest($this->token())->assertOk();
 
         $this->assertEmpty($response->headers->getCookies());
     }

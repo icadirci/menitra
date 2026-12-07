@@ -168,7 +168,7 @@ Phase D4. Header `X-Staff-Token` next to the device token; `AuthenticatePosStaff
 | Table | Columns | Constraints |
 |---|---|---|
 | `desktop_pairing_codes` 🔒 | `location_id`, `role` (`DesktopDeviceRole`), `name` (≤ 64), `code_hash` (SHA-256 hex), `created_by_membership_id` nullable, `expires_at`, `used_at` nullable, `desktop_device_id` nullable | unique `code_hash`; unique (`tenant_id`, `id`); composite FKs to `locations` (cascade) and `tenant_user` (`ON DELETE SET NULL (created_by_membership_id)`) |
-| `desktop_devices` 🔒 | `public_id` ulid, `location_id`, `name` (≤ 64), `role` (`DesktopDeviceRole`), `token_hash` (SHA-256 hex), `paired_by_membership_id` nullable, `app_version` nullable, `last_seen_at` nullable, `revoked_at` nullable | unique `token_hash`; unique `public_id`; unique (`tenant_id`, `id`); composite FK to `locations` (cascade) and `tenant_user` (set null) |
+| `desktop_devices` 🔒 | `public_id` ulid, `location_id`, `name` (≤ 64), `role` (`DesktopDeviceRole`), `token_hash` (SHA-256 hex), `paired_by_membership_id` nullable, `app_version` nullable, `last_seen_at` nullable, `revoked_at` nullable, `suspended_at` nullable (over the paid restaurant app limit; kept, refused except `any-plan` routes) | unique `token_hash`; unique `public_id`; unique (`tenant_id`, `id`); composite FK to `locations` (cascade) and `tenant_user` (set null) |
 
 `DesktopDeviceRole`: `pos` (cash desk: everything), `waiter` (tables and orders), `kitchen` (kitchen display only). The role is chosen when the code is created and can be changed only by re-pairing; from D4 the server refuses management writes from non-`pos` devices.
 

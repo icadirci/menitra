@@ -43,6 +43,7 @@ class DesktopDevice extends Model
             'role' => DesktopDeviceRole::class,
             'last_seen_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
+            'suspended_at' => 'immutable_datetime',
             'push_token_updated_at' => 'immutable_datetime',
         ];
     }
@@ -75,8 +76,28 @@ class DesktopDevice extends Model
         return $this->revoked_at !== null;
     }
 
+    /**
+     * Paired (not revoked); suspended devices included.
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('revoked_at');
+    }
+
+    /**
+     * Over the paid restaurant app limit (after a trial or a decrease): kept,
+     * but refused by the API except the `any-plan` routes.
+     */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    /**
+     * Paired and not suspended: what counts against the device limits.
+     */
+    public function scopeInService(Builder $query): Builder
+    {
+        return $query->whereNull('revoked_at')->whereNull('suspended_at');
     }
 }
