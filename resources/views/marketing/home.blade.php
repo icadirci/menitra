@@ -55,9 +55,14 @@
                 </ul>
             </div>
 
-            {{-- Product shot: till, kitchen display, QR menu and waiter app --}}
-            <div class="animated fadeIn [animation-delay:200ms] min-w-0 flex-[1_1_560px]">
-                <img src="{{ asset('slider.webp') }}" alt="{{ __('marketing.home.hero.visual_label') }}" width="1568" height="1003" fetchpriority="high" decoding="async" class="mx-auto h-auto w-full max-w-[680px] rounded-panel">
+            {{--
+                Product shot: till, kitchen display, QR menu and waiter app. The photo has
+                its own backdrop, so it carries no frame: its edges dissolve into the page
+                (.hero-shot), it runs edge to edge when stacked and, beside the copy,
+                sits against the right edge of the window (its size capped on wide screens).
+            --}}
+            <div class="hero-shot animated fadeIn [animation-delay:200ms] min-w-0 flex-[1_1_560px]">
+                <img src="{{ asset('slider.webp') }}" alt="{{ __('marketing.home.hero.visual_label') }}" width="1568" height="1003" fetchpriority="high" decoding="async" class="block h-auto w-full">
             </div>
         </div>
     </section>
