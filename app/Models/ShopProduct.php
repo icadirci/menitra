@@ -14,6 +14,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
@@ -42,6 +43,7 @@ class ShopProduct extends Model
         'setup_role',
         'stock_status',
         'supply_days',
+        'shipping_amount',
     ];
 
     /** @var array<string, mixed> */
@@ -63,6 +65,7 @@ class ShopProduct extends Model
             'setup_role' => SetupDeviceRole::class,
             'stock_status' => ShopStockStatus::class,
             'supply_days' => 'integer',
+            'shipping_amount' => 'integer',
         ];
     }
 
@@ -195,6 +198,107 @@ class ShopProduct extends Model
         $text = Str::squish(html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES | ENT_HTML5));
 
         return $text === '' ? null : Str::limit($text, $limit);
+    }
+
+    public const int MAX_COMPONENTS = 10;
+
+    /**
+     * Components of a set (setup wizard S3); empty for single products.
+     *
+     * @return BelongsToMany<ShopProduct, $this>
+     */
+    public function components(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'shop_product_components', 'bundle_id', 'component_id')
+            ->withPivot('quantity')
+            ->withTimestamps()
+            ->orderBy('shop_product_components.id');
+    }
+
+    public function isBundle(): bool
+    {
+        return $this->components->isNotEmpty();
+    }
+
+    /**
+     * Wizard roles a set covers per piece: [role value => quantity].
+     *
+     * @return array<string, int>
+     */
+    public function coveredRoles(): array
+    {
+        $roles = [];
+
+        foreach ($this->components as $component) {
+            if ($component->setup_role !== null) {
+                $roles[$component->setup_role->value] = ($roles[$component->setup_role->value] ?? 0) + (int) $component->pivot->quantity;
+            }
+        }
+
+        return $roles;
+    }
+
+    /**
+     * "1 × Till computer, 1 × Receipt printer", or null for single products.
+     */
+    public function contentsText(?string $locale = null): ?string
+    {
+        if (! $this->isBundle()) {
+            return null;
+        }
+
+        return $this->components
+            ->map(fn (self $component): string => $component->pivot->quantity.' × '.($component->translate($locale)?->name ?? $component->public_id))
+            ->implode(', ');
+    }
+
+    /**
+     * Replaces the set's components: [component id => quantity]. Only single
+     * devices can be components (no nesting, never the set itself).
+     *
+     * @param  array<int|string, mixed>  $components
+     */
+    public function syncComponents(array $components): void
+    {
+        $pivot = [];
+
+        foreach ($components as $id => $quantity) {
+            $quantity = filter_var($quantity, FILTER_VALIDATE_INT);
+
+            if ($quantity !== false && $quantity > 0) {
+                $pivot[(int) $id] = ['quantity' => min(100, $quantity)];
+            }
+        }
+
+        if (count($pivot) > self::MAX_COMPONENTS) {
+            throw new InvalidArgumentException('Too many set components.');
+        }
+
+        if ($pivot !== [] && ! $this->isDevice()) {
+            throw new InvalidArgumentException('Only devices can be sets.');
+        }
+
+        $valid = self::query()
+            ->whereKey(array_keys($pivot))
+            ->whereKeyNot($this->getKey())
+            ->where('kind', ShopProductKind::Device)
+            ->whereDoesntHave('components')
+            ->count();
+
+        if ($valid !== count($pivot)) {
+            throw new InvalidArgumentException('Set components must be other single devices.');
+        }
+
+        $this->components()->sync($pivot);
+        $this->unsetRelation('components');
+    }
+
+    /**
+     * Extra shipping per unit on top of the order's flat shipping.
+     */
+    public function shippingPerUnit(): int
+    {
+        return (int) $this->shipping_amount;
     }
 
     public function isDevice(): bool

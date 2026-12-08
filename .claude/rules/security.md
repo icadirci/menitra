@@ -89,6 +89,8 @@
 - The registration form's `restaurant_app[...]` and the `?app=1&branches=…` URL hint are visitor input: quantities only (never amounts), invalid URL values are ignored, form values are validated (0–50), branches are capped at the plan's `max_locations` and the choice is dropped while the add-on isn't public.
 - Product images are stored only through `PlatformMedia` (`platform/shop/`); tracking links must be `https://`.
 - The setup wizard's `?cart[public_id]=quantity` registration hint is visitor input (`ShopCatalog::selectionFromQuery()`): only products on sale, whole positive quantities capped at what one order may contain; the form then submits `stands[...]`, validated again by `ShopCart`.
+- Set components are other single devices of the platform catalogue only (`ShopProduct::syncComponents()`); the wizard's set plan is display only and registration validates the submitted products again.
+- Pre-pairing from `/admin` (`ShopOrderAdminService::pairDevice()`): super admins only (`ShopOrderPolicy::manage`), only for `paid`/`preparing` orders with a device, in the order's own tenant context; the branch is resolved through that tenant's scope (another business' branch is not found) and the restaurant app add-on gate applies as in `/app`. The code is shown once to the admin and never written to the audit log, logs or mails.
 - On-site installation is priced only on the server (`ShopCart::quote()` from the submitted delivery province and `shop_settings`); the checkout submits a flag, never an amount, and the option is refused without a device in the cart.
 
 ## Menitra Desktop API (docs/architecture/desktop-api.md)

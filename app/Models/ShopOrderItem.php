@@ -42,6 +42,8 @@ class ShopOrderItem extends Model
      */
     public function summary(): string
     {
-        return $this->quantity.' × '.$this->product_name.($this->qr_code !== null ? ' · '.trim(($this->qr_label ?? '').' ('.$this->qr_code.')') : '');
+        return $this->quantity.' × '.$this->product_name
+            .($this->contents !== null ? ' ('.$this->contents.')' : '')
+            .($this->qr_code !== null ? ' · '.trim(($this->qr_label ?? '').' ('.$this->qr_code.')') : '');
     }
 }

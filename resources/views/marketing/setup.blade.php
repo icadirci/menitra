@@ -173,22 +173,19 @@
                                         @foreach ($devices as $key => $device)
                                             <span class="text-sm text-muted" x-show="device.key === '{{ $key }}'">{{ $device['need'] }}</span>
                                         @endforeach
-                                        <span class="text-sm font-semibold" x-bind:class="device.owned ? 'text-forest-700' : 'text-[#8A5A14]'" x-show="device.owned || ! device.product" x-text="device.owned ? @js(__('marketing.setup.result.have')) : @js(__('marketing.setup.result.supply'))"></span>
-                                        <template x-if="! device.owned && device.product">
-                                            <label class="mt-1 flex cursor-pointer items-center gap-3 rounded-[14px] border p-2.5" x-bind:class="device.buy ? 'border-forest-700 bg-forest-100' : 'border-line'">
-                                                <input type="checkbox" class="size-5 shrink-0 accent-forest-700" x-bind:checked="device.buy" x-on:change="toggleBuy(device.key)">
-                                                <img x-show="device.product.image" x-bind:src="device.product.image" alt="" width="44" height="44" loading="lazy" class="size-11 shrink-0 rounded-lg object-cover">
+                                        <span class="text-sm font-semibold" x-bind:class="device.owned ? 'text-forest-700' : 'text-[#8A5A14]'" x-show="device.owned || ! device.available" x-text="device.owned ? @js(__('marketing.setup.result.have')) : @js(__('marketing.setup.result.supply'))"></span>
+                                        <template x-if="! device.owned && device.available">
+                                            <label class="mt-1 flex cursor-pointer items-start gap-3 rounded-[14px] border p-2.5" x-bind:class="device.want ? 'border-forest-700 bg-forest-100' : 'border-line'">
+                                                <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-forest-700" x-bind:checked="device.want" x-on:change="toggleBuy(device.key)">
                                                 <span class="flex min-w-0 flex-col text-sm">
-                                                    <span class="font-semibold"><span>{{ __('marketing.setup.result.buy') }}</span>: <span x-text="device.product.name"></span></span>
-                                                    <span class="text-muted"><span x-text="fmt(device.product.price)"></span> {{ __('shop.per_unit') }}<span x-show="device.product.availability" x-text="' · ' + device.product.availability"></span></span>
+                                                    <span class="font-semibold">{{ __('marketing.setup.result.buy') }}</span>
+                                                    <span class="text-muted" x-show="device.want && coveredBy(device.key).length" x-text="coveredBy(device.key).join(', ')"></span>
+                                                    <span class="text-muted" x-show="! device.want">{{ __('marketing.setup.result.supply') }}</span>
                                                 </span>
                                             </label>
                                         </template>
                                     </div>
-                                    <div class="flex shrink-0 flex-col items-end gap-1">
-                                        <span class="rounded-full bg-paper px-3 py-1 font-display font-bold tabular-nums" x-text="'× ' + device.qty"></span>
-                                        <span class="text-sm font-semibold tabular-nums" x-show="device.buy" x-text="fmt(device.qty * device.product.price)"></span>
-                                    </div>
+                                    <span class="shrink-0 rounded-full bg-paper px-3 py-1 font-display font-bold tabular-nums" x-text="'× ' + device.qty"></span>
                                 </li>
                             </template>
                             <li class="flex items-start justify-between gap-4 py-4" x-show="mode === 'app'">
@@ -226,8 +223,22 @@
                         </template>
                         <p class="text-[#C9CDC8]" x-show="! plan()">{{ __('marketing.setup.result.no_plan') }}</p>
 
-                        <div class="flex flex-col gap-1 border-t border-white/15 pt-4 text-[15px]" x-show="devicesTotal() > 0">
-                            <p class="flex justify-between gap-4">
+                        <div class="flex flex-col gap-2 border-t border-white/15 pt-4 text-[15px]" x-show="devicesTotal() > 0">
+                            <h3 class="text-sm font-semibold text-[#C9CDC8]">{{ __('marketing.setup.result.products') }}</h3>
+                            <ul class="flex flex-col gap-2.5">
+                                <template x-for="line in purchases()" x-bind:key="line.product.id">
+                                    <li class="flex items-start gap-3">
+                                        <img x-show="line.product.image" x-bind:src="line.product.image" alt="" width="40" height="40" loading="lazy" class="size-10 shrink-0 rounded-lg bg-white/10 object-cover">
+                                        <span class="flex min-w-0 flex-1 flex-col">
+                                            <span><span class="tabular-nums" x-text="line.qty + ' × '"></span><span x-text="line.product.name"></span></span>
+                                            <span class="text-[13px] text-[#9AA09C]" x-show="line.product.contents" x-text="line.product.contents"></span>
+                                            <span class="text-[13px] text-saffron-500" x-show="line.product.availability" x-text="line.product.availability"></span>
+                                        </span>
+                                        <span class="shrink-0 tabular-nums" x-text="fmt(line.qty * line.product.price)"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                            <p class="flex justify-between gap-4 border-t border-white/10 pt-2 font-semibold">
                                 <span>{{ __('marketing.setup.result.devices_total') }}</span>
                                 <span class="tabular-nums" x-text="fmt(devicesTotal())"></span>
                             </p>

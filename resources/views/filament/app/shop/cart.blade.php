@@ -14,6 +14,9 @@
         <li wire:key="cart-{{ $item->getKey() }}">
             <div class="mn-cart__main">
                 <strong>{{ $item->quantity }} × {{ $item->product->translate()?->name }}</strong>
+                @if ($contents = $item->product->contentsText())
+                    <div class="mn-cart__muted">{{ $contents }}</div>
+                @endif
                 @if ($item->qrCode)
                     <div class="mn-cart__muted">{{ __('shop.printed_code') }}: {{ $item->qrCode->label }} ({{ $item->qrCode->code }})</div>
                 @endif

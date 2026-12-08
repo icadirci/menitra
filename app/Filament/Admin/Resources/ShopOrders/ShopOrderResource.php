@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\ShopOrders;
 
+use App\Enums\DesktopDeviceRole;
 use App\Enums\ShopOrderStatus;
 use App\Filament\Admin\Navigation\AdminNavigationGroup;
 use App\Filament\Admin\Resources\ShopOrders\Pages\ListShopOrders;
@@ -18,9 +19,11 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -130,6 +133,43 @@ class ShopOrderResource extends Resource
                         ->authorize('view')
                         ->visible(fn (ShopOrder $record): bool => in_array($record->status, [ShopOrderStatus::Paid, ShopOrderStatus::Preparing, ShopOrderStatus::Shipped], true))
                         ->action(fn (ShopOrder $record): StreamedResponse => self::qrArchive($record)),
+                    Action::make('pairDevice')
+                        ->label(__('shop.admin.orders.pair'))
+                        ->icon(Heroicon::OutlinedLink)
+                        ->authorize('manage')
+                        ->visible(fn (ShopOrder $record): bool => app(ShopOrderAdminService::class)->canPairDevices($record))
+                        ->modalDescription(__('shop.admin.orders.pair_help', ['minutes' => (int) config('desktop.pairing_code_ttl')]))
+                        ->schema(fn (ShopOrder $record): array => [
+                            Select::make('location_id')
+                                ->label(__('shop.admin.orders.pair_location'))
+                                ->options(app(ShopOrderAdminService::class)->locations($record))
+                                ->required(),
+                            Select::make('role')
+                                ->label(__('shop.admin.orders.pair_role'))
+                                ->options(DesktopDeviceRole::options())
+                                ->default(DesktopDeviceRole::Pos->value)
+                                ->required(),
+                            TextInput::make('name')
+                                ->label(__('shop.admin.orders.pair_name'))
+                                ->required()
+                                ->maxLength(64),
+                        ])
+                        ->action(function (ShopOrder $record, array $data): void {
+                            /** @var User $actor */
+                            $actor = auth()->user();
+                            $code = ServiceCall::run(fn (): string => app(ShopOrderAdminService::class)->pairDevice(
+                                $actor,
+                                $record,
+                                (int) $data['location_id'],
+                                DesktopDeviceRole::from((string) $data['role']),
+                                (string) $data['name'],
+                            ), statePath: null);
+
+                            Notification::make()->success()->persistent()
+                                ->title(__('shop.admin.orders.pair_code', ['code' => $code]))
+                                ->body(__('shop.admin.orders.pair_code_body'))
+                                ->send();
+                        }),
                     self::change('prepare', ShopOrderStatus::Preparing)
                         ->requiresConfirmation()
                         ->action(fn (ShopOrder $record, Action $action) => self::run($action, fn (ShopOrderAdminService $service, User $actor) => $service->prepare($actor, $record))),

@@ -46,7 +46,7 @@ class ShopCart
         }
 
         return ShopCartItem::query()
-            ->with(['product.translations', 'qrCode'])
+            ->with(['product.translations', 'product.components.translations', 'qrCode'])
             ->orderBy('id')
             ->get()
             ->filter(fn (ShopCartItem $item): bool => $this->catalog->find($item->product?->public_id) !== null
@@ -69,7 +69,9 @@ class ShopCart
     {
         $items = $this->items();
         $subtotal = (int) $items->sum(fn (ShopCartItem $item): int => $item->total()->minor);
-        $shipping = $items->isEmpty() ? 0 : $this->catalog->settings()->shippingFor($subtotal);
+        // Flat shipping (free from the threshold) plus any per-unit extra of heavy products.
+        $shipping = $items->isEmpty() ? 0 : $this->catalog->settings()->shippingFor($subtotal)
+            + (int) $items->sum(fn (ShopCartItem $item): int => $item->product->shippingPerUnit() * $item->quantity);
         $installation = $installationProvince !== null && $this->offersInstallation($items)
             ? $this->catalog->settings()->onsiteSetupFee($installationProvince)
             : null;

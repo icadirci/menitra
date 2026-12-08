@@ -16,7 +16,7 @@
 |---|---|---|
 | **S1** | Public wizard page `/kurulum` ↔ `/en/setup`, compatibility requirements, on-site installation settings in `/admin`, "get a quote" prefilled into the contact form | built 2026-12-08 |
 | **S2** | Devices as shop products (`kind`, `setup_role`, stock state), recommended with prices by the wizard, carried to registration (`?cart[…]`) and bought in `/app`; on-site installation as an order line priced from the delivery province | built 2026-12-08 |
-| **S3** | Bundles (till set, kitchen set), per-product shipping, devices shipped already paired | planned |
+| **S3** | Bundles (till set, kitchen set), per-product shipping, devices shipped already paired | built 2026-12-08 |
 
 ## S1: the page
 
@@ -49,6 +49,16 @@ Blade + Alpine only (`marketing/setup.blade.php`, logic in `resources/js/lib/set
 **Wizard → registration:** the result shows the recommended product, unit price and line total for every needed role the business doesn't own, each with a "buy from us" switch (default on), plus the one-off devices total. "Start free" adds `cart[public_id]=quantity` to the registration link. `ShopCatalog::selectionFromQuery()` keeps only products on sale with whole quantities, capped at what one order may contain; the registration form lists the picked devices (and prefills the stand quantity) as `stands[public_id]` inputs, which `ShopCart::seed()` already handles for any product (devices without a code, stands with the first QR code). Payment, delivery address and installation stay in `/app` after email verification.
 
 **On-site installation:** offered at checkout (`ShopCheckout`, "I want on-site installation") when the cart holds a device and installation is switched on. `ShopCart::quote($province)` adds `ShopSetting::onsiteSetupFee()` for the delivery province; the summary and the total update live and `ShopCheckoutService::start(installation: true)` prices it again from the submitted address (refused with `shop_installation_unavailable` otherwise). Stored as `shop_orders.installation_amount` + `installation_province` (total CHECK includes it; the province is kept even when the fee is 0), sent to iyzico as a non-physical basket line, and shown in the order details, the receipt, the customer mail and `/admin` (badge, so fulfilment schedules the visit). The free-shipping threshold looks at the products only.
+
+## S3: sets, shipping per product, pre-paired devices
+
+**Sets** are device products with components (`shop_product_components`: `bundle_id`, `component_id`, `quantity` 1–100, at most `ShopProduct::MAX_COMPONENTS` = 10 lines, CHECK no self-reference). Components are other single devices only: no stands, no nested sets, written only through `ShopProduct::syncComponents()` (the `/admin` product form's repeater). A set has its own price, stock state and shipping; ordering it never touches its components' stock. `coveredRoles()` sums the components' `setup_role`s; `contentsText()` ("1 × Dokunmatik POS, 1 × Fiş yazıcısı") is snapshotted into `shop_order_items.contents` at checkout and shown in the cart, the panel shop, the order lines and the receipt.
+
+**Wizard:** `ShopCatalog::bundles()` (sets on sale with at least one covered role) go to the page config. The purchase plan is greedy: a set is taken when every role it covers is still needed in at least its quantities (as many sets as fit, capped at its `max_per_order`), the remaining quantities are filled with the single recommended products (`recommended()` never returns a set). Each role row shows which set covers it; the summary lists the products to buy (image, contents, availability, line totals) and the "start free" link carries them as `cart[…]`.
+
+**Shipping per product:** `shop_products.shipping_amount` (nullable, kuruş) is added per unit on top of the flat shipping (`ShopCart::quote()`: `shippingFor(subtotal)` + Σ per-unit × quantity), also above the free-shipping threshold — for heavy devices like a POS terminal.
+
+**Pre-paired devices:** on a `paid` or `preparing` order that contains a device, a super admin creates a pairing code for the business in `/admin` (order → "Pair a device": branch of the order's tenant, role, name). `ShopOrderAdminService::pairDevice()` authorizes `ShopOrderPolicy::manage`, runs in the order's tenant context, finds the branch through the tenant scope and calls `DesktopPairingService::createCode()` without a membership, so the restaurant app add-on rules (`FeatureGate::ensureCanPairDevice()`) apply exactly as in `/app`. The code (10-minute TTL) is shown once in a persistent notification for entering on the device on the bench before shipping; the audit event `shop_order.device_paired` records order, branch and role, never the code.
 
 ## Settings
 

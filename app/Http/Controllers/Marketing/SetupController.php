@@ -49,6 +49,12 @@ class SetupController extends Controller
                 'provinces' => TurkishProvinces::ALL,
                 // What we can supply per wizard role (first device on sale per role, first QR stand).
                 'products' => $this->products($shop),
+                // Sets the wizard prefers when every role they cover is needed (display order).
+                'bundles' => $shop->bundles()->map(fn (ShopProduct $bundle): array => [
+                    ...$this->product($bundle),
+                    'roles' => $bundle->coveredRoles(),
+                    'contents' => $bundle->contentsText(),
+                ])->values()->all(),
                 'urls' => [
                     'register' => route('register'),
                     'contact' => MarketingUrl::to('contact'),

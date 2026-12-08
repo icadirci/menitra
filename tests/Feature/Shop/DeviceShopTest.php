@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Shop;
 
+use App\Enums\AdminAuditAction;
+use App\Enums\DesktopDeviceRole;
 use App\Enums\SetupDeviceRole;
 use App\Enums\ShopOrderStatus;
 use App\Enums\ShopProductKind;
@@ -12,6 +14,9 @@ use App\Exceptions\CheckoutNotAllowedException;
 use App\Filament\Admin\Resources\ShopProducts\Pages\CreateShopProduct;
 use App\Filament\App\Pages\Shop;
 use App\Filament\App\Pages\ShopCheckout;
+use App\Models\AdminAuditEvent;
+use App\Models\DesktopPairingCode;
+use App\Models\Location;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\QrCode;
@@ -21,16 +26,19 @@ use App\Models\ShopProduct;
 use App\Models\ShopSetting;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Admin\ShopOrderAdminService as AdminShopOrders;
 use App\Services\Shop\ShopCart;
 use App\Services\Shop\ShopCatalog;
 use App\Services\Shop\ShopCheckoutService;
 use App\Tenancy\TenantContext;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Support\BuildsBilling;
@@ -72,7 +80,7 @@ class DeviceShopTest extends TestCase
 
         Mail::fake();
         $this->fakeGateway();
-        $this->tenant = $this->subscribedTenant('konak');
+        $this->tenant = $this->subscribedTenant('konak', ['desktop_pos' => 1]);
         $this->owner = $this->ownerOf($this->tenant);
         $this->code = $this->inTenant($this->tenant, fn (): QrCode => QrCode::query()->create(['location_id' => $this->location($this->tenant, 'moda', true)->getKey(), 'label' => 'Moda']));
         $this->billingProfile($this->tenant);
@@ -293,6 +301,154 @@ class DeviceShopTest extends TestCase
             $this->assertNull($lines[$this->till->getKey()]->qr_code_id, 'Devices are not printed with a code.');
             $this->assertNotNull($lines[$this->stand->getKey()]->qr_code_id);
         });
+    }
+
+    public function test_sets_are_single_devices_bundled_without_nesting(): void
+    {
+        $printer = $this->product('Fiş yazıcısı', ['kind' => ShopProductKind::Device, 'setup_role' => SetupDeviceRole::ReceiptPrinter, 'price_amount' => 320_000]);
+        $set = $this->product('Kasa Seti', ['kind' => ShopProductKind::Device, 'price_amount' => 1_650_000]);
+        $set->syncComponents([$this->till->getKey() => 1, $printer->getKey() => '2', 999 => 0]);
+        $set->load('components.translations');
+
+        $this->assertTrue($set->isBundle());
+        $this->assertSame(['pos_pc' => 1, 'receipt_printer' => 2], $set->coveredRoles());
+        $this->assertSame('1 × Dokunmatik POS, 2 × Fiş yazıcısı', $set->contentsText());
+
+        $this->fresh();
+        $catalog = app(ShopCatalog::class);
+        $this->assertSame([$set->getKey()], $catalog->bundles()->modelKeys());
+        $this->assertSame($this->till->getKey(), $catalog->recommended(SetupDeviceRole::PosPc)?->getKey(), 'A set is never the single recommendation.');
+
+        foreach ([[$this->stand, [$this->till->getKey() => 1]], [$set, [$set->getKey() => 1]], [$this->till, [$set->getKey() => 1]], [$this->till, [$this->stand->getKey() => 1]]] as [$owner, $components]) {
+            try {
+                $owner->syncComponents($components);
+                $this->fail('Invalid set components were accepted.');
+            } catch (\InvalidArgumentException) {
+                // Stands can't be sets, sets can't contain themselves, other sets or stands.
+            }
+        }
+    }
+
+    public function test_an_ordered_set_keeps_its_contents_and_heavy_items_add_shipping_per_unit(): void
+    {
+        $set = $this->product('Kasa Seti', ['kind' => ShopProductKind::Device, 'price_amount' => 1_650_000, 'shipping_amount' => 15_000]);
+        $set->syncComponents([$this->till->getKey() => 1]);
+        $this->fresh();
+
+        $this->addDevice(2, $set);
+        $quote = $this->inTenant($this->tenant, fn () => app(ShopCart::class)->quote());
+        $this->assertSame(2 * 15_000, $quote->shipping->minor, 'Above the free threshold only the per-unit extra remains.');
+
+        $this->inTenant($this->tenant, fn () => app(ShopCart::class)->add($this->tenant, $this->owner, $this->stand, 1, [$this->code->getKey()]));
+        $this->pay();
+
+        $order = $this->inTenant($this->tenant, fn (): ShopOrder => ShopOrder::query()->with('items')->sole());
+        $line = $order->items->firstWhere('shop_product_id', $set->getKey());
+        $this->assertSame('1 × Dokunmatik POS', $line->contents);
+        $this->assertStringContainsString('2 × Kasa Seti (1 × Dokunmatik POS)', $line->summary());
+        $this->assertSame(30_000, $order->shipping_amount);
+    }
+
+    public function test_super_admins_build_sets_in_the_product_form(): void
+    {
+        $this->actingAs(User::factory()->superAdmin()->create());
+        Filament::setCurrentPanel('admin');
+
+        Livewire::test(CreateShopProduct::class)
+            ->fillForm([
+                'kind' => ShopProductKind::Device->value,
+                'stock_status' => ShopStockStatus::OnOrder->value,
+                'price_amount' => '16500',
+                'shipping_amount' => '150',
+                'max_per_order' => 5,
+                'is_active' => true,
+                'components' => [['component_id' => $this->till->getKey(), 'quantity' => 1]],
+                'translations' => ['tr' => ['name' => 'Kasa Seti']],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $set = ShopProduct::query()->latest('id')->firstOrFail();
+        $this->assertSame([$this->till->getKey()], $set->components->modelKeys());
+        $this->assertSame(15_000, $set->shipping_amount);
+
+        Livewire::test(CreateShopProduct::class)
+            ->fillForm([
+                'kind' => ShopProductKind::Device->value,
+                'price_amount' => '100',
+                'max_per_order' => 5,
+                'components' => [['component_id' => $this->stand->getKey(), 'quantity' => 1]],
+                'translations' => ['tr' => ['name' => 'Bozuk set']],
+            ])
+            ->call('create')
+            ->assertHasFormErrors();
+    }
+
+    public function test_super_admins_pair_an_order_device_with_the_business_before_shipping(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $service = app(AdminShopOrders::class);
+        $branch = $this->inTenant($this->tenant, fn () => Location::query()->firstOrFail());
+        $foreignBranch = $this->location($this->subscribedTenant('baska', ['desktop_pos' => 1]), 'merkez', true);
+
+        $this->addDevice();
+        $this->pay();
+        $order = $this->inTenant($this->tenant, fn (): ShopOrder => ShopOrder::query()->sole());
+
+        $this->assertTrue($service->canPairDevices($order));
+        $this->assertSame([$branch->getKey()], array_keys($service->locations($order)), 'Only the order\'s own branches are offered.');
+
+        $code = $service->pairDevice($admin, $order, $branch->getKey(), DesktopDeviceRole::Pos, 'Kasa 1');
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]{4}-[A-Z0-9]{4}$/', $code);
+
+        $pairing = $this->inTenant($this->tenant, fn (): DesktopPairingCode => DesktopPairingCode::query()->sole());
+        $this->assertSame([$branch->getKey(), DesktopDeviceRole::Pos, null], [$pairing->location_id, $pairing->role, $pairing->created_by_membership_id]);
+        $this->assertFalse(app(TenantContext::class)->check(), 'The context is restored.');
+
+        $audit = AdminAuditEvent::query()->where('action', AdminAuditAction::ShopOrderDevicePaired)->sole();
+        $this->assertSame($this->tenant->getKey(), $audit->tenant_id);
+        $this->assertStringNotContainsString(str_replace('-', '', $code), json_encode($audit->meta));
+
+        // Another business' branch is not found through the order's tenant scope.
+        try {
+            $service->pairDevice($admin, $order, $foreignBranch->getKey(), DesktopDeviceRole::Pos, 'Kasa 2');
+            $this->fail('A foreign branch was accepted.');
+        } catch (ValidationException) {
+            $this->assertSame(1, DesktopPairingCode::withoutTenantScope()->count());
+        }
+
+        // Platform staff can't, and shipped orders are done.
+        try {
+            $service->pairDevice(User::factory()->platformStaff()->create(), $order, $branch->getKey(), DesktopDeviceRole::Pos, 'Kasa 3');
+            $this->fail('Platform staff paired a device.');
+        } catch (AuthorizationException) {
+        }
+
+        $service->ship($admin, $order, 'Yurtiçi', '123', null);
+        $this->assertFalse($service->canPairDevices($order->fresh()));
+    }
+
+    public function test_orders_without_devices_or_the_add_on_cannot_be_paired(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $service = app(AdminShopOrders::class);
+
+        $this->inTenant($this->tenant, fn () => app(ShopCart::class)->add($this->tenant, $this->owner, $this->stand, 1, [$this->code->getKey()]));
+        $this->pay();
+        $standOrder = $this->inTenant($this->tenant, fn (): ShopOrder => ShopOrder::query()->sole());
+        $this->assertFalse($service->canPairDevices($standOrder));
+
+        // A business without the restaurant app add-on: the add-on gate refuses as in /app.
+        $this->tenant = $this->subscribedTenant('sade');
+        $this->owner = $this->ownerOf($this->tenant);
+        $this->billingProfile($this->tenant);
+        $branch = $this->location($this->tenant, 'merkez', true);
+        $this->addDevice();
+        $this->pay();
+        $order = $this->inTenant($this->tenant, fn (): ShopOrder => ShopOrder::query()->sole());
+
+        $this->expectException(ValidationException::class);
+        $service->pairDevice($admin, $order, $branch->getKey(), DesktopDeviceRole::Pos, 'Kasa 1');
     }
 
     private function pay(): void

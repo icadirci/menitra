@@ -202,6 +202,7 @@ return [
             'shop_order_delivered' => 'Stand siparişi teslim edildi',
             'shop_order_cancelled' => 'Stand siparişi iptal edildi',
             'shop_order_refunded' => 'Stand siparişi iadesi kaydedildi',
+            'shop_order_device_paired' => 'Sipariş cihazı için eşleştirme kodu oluşturuldu',
             'payment_bank_transfer_approved' => 'Havale/EFT ödemesi onaylandı',
             'payment_bank_transfer_rejected' => 'Havale/EFT ödemesi reddedildi',
         ],

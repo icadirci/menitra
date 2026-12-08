@@ -184,6 +184,7 @@ class ShopCheckoutService
                 'shop_product_id' => $line->shop_product_id,
                 'qr_code_id' => $line->qr_code_id,
                 'product_name' => $line->product->translate($tenant->default_locale)?->name ?? $line->product->public_id,
+                'contents' => $line->product->contentsText($tenant->default_locale),
                 'qr_code' => $line->qrCode?->code,
                 'qr_label' => $line->qrCode?->label,
                 'unit_amount' => $line->product->price_amount,

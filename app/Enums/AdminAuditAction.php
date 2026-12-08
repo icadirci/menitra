@@ -27,6 +27,7 @@ enum AdminAuditAction: string
     case ShopOrderDelivered = 'shop_order.delivered';
     case ShopOrderCancelled = 'shop_order.cancelled';
     case ShopOrderRefunded = 'shop_order.refunded';
+    case ShopOrderDevicePaired = 'shop_order.device_paired';
 
     case BankTransferApproved = 'payment.bank_transfer_approved';
     case BankTransferRejected = 'payment.bank_transfer_rejected';

@@ -19,6 +19,7 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -115,6 +116,35 @@ class ShopProductResource extends Resource
                         ->label(__('shop.admin.products.supply_days'))
                         ->integer()->minValue(1)->maxValue(120)
                         ->visible(fn (Get $get): bool => self::status($get) === ShopStockStatus::OnOrder),
+                    MoneyInput::make('shipping_amount')
+                        ->label(__('shop.admin.products.shipping'))
+                        ->helperText(__('shop.admin.products.shipping_help')),
+                    Repeater::make('components')
+                        ->label(__('shop.admin.products.components'))
+                        ->helperText(__('shop.admin.products.components_help'))
+                        ->schema([
+                            Select::make('component_id')
+                                ->label(__('shop.admin.products.component'))
+                                ->options(fn (?ShopProduct $record): array => self::componentOptions($record))
+                                ->in(fn (?ShopProduct $record): array => array_keys(self::componentOptions($record)))
+                                ->required()
+                                ->distinct(),
+                            TextInput::make('quantity')
+                                ->label(__('shop.fields.quantity'))
+                                ->integer()->minValue(1)->maxValue(100)->default(1)->required(),
+                        ])
+                        ->columns(2)
+                        ->maxItems(ShopProduct::MAX_COMPONENTS)
+                        ->defaultItems(0)
+                        ->columnSpanFull()
+                        ->visible(fn (Get $get): bool => self::isDevice($get))
+                        ->dehydrated(false)
+                        ->loadStateFromRelationshipsUsing(fn (Repeater $component, ShopProduct $record) => $component->state(
+                            $record->components->map(fn (ShopProduct $part): array => ['component_id' => $part->getKey(), 'quantity' => $part->pivot->quantity])->all(),
+                        ))
+                        ->saveRelationshipsUsing(fn (ShopProduct $record, ?array $state) => $record->syncComponents(
+                            $record->isDevice() ? collect($state ?? [])->mapWithKeys(fn (array $row): array => [(int) $row['component_id'] => $row['quantity']])->all() : [],
+                        )),
                     TextInput::make('max_per_order')
                         ->label(__('shop.admin.products.max_per_order'))
                         ->integer()->minValue(1)->maxValue(10000)->default(200)->required(),
@@ -150,7 +180,7 @@ class ShopProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('translations'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['translations', 'components']))
             ->defaultSort('sort_order')
             ->reorderable('sort_order')
             ->columns([
@@ -162,7 +192,7 @@ class ShopProductResource extends Resource
                     ->state(fn (ShopProduct $record): ?string => $record->translate()?->name),
                 TextColumn::make('kind')
                     ->label(__('shop.admin.products.kind'))
-                    ->formatStateUsing(fn (ShopProduct $record): string => $record->kind->label().($record->setup_role ? ' · '.$record->setup_role->label() : ''))
+                    ->formatStateUsing(fn (ShopProduct $record): string => $record->kind->label().($record->isBundle() ? ' · '.__('shop.admin.products.bundle') : ($record->setup_role ? ' · '.$record->setup_role->label() : '')))
                     ->badge(),
                 TextColumn::make('price_amount')
                     ->label(__('shop.admin.products.price'))
@@ -178,6 +208,24 @@ class ShopProductResource extends Resource
                     ->boolean(),
             ])
             ->recordActions([EditAction::make()]);
+    }
+
+    /**
+     * Single devices that can be part of a set (not sets, never the product itself).
+     *
+     * @return array<int, string>
+     */
+    private static function componentOptions(?ShopProduct $record): array
+    {
+        return ShopProduct::query()
+            ->with('translations')
+            ->where('kind', ShopProductKind::Device)
+            ->whereDoesntHave('components')
+            ->when($record?->exists, fn (Builder $query) => $query->whereKeyNot($record->getKey()))
+            ->orderBy('sort_order')
+            ->get()
+            ->mapWithKeys(fn (ShopProduct $product): array => [$product->getKey() => (string) ($product->translate()?->name ?? $product->public_id)])
+            ->all();
     }
 
     private static function isDevice(Get $get): bool

@@ -52,6 +52,9 @@
                         @if ($excerpt = $product->descriptionExcerpt())
                             <p class="mn-shop__muted mn-shop__excerpt">{{ $excerpt }}</p>
                         @endif
+                        @if ($contents = $product->contentsText())
+                            <p class="mn-shop__muted"><strong>{{ __('shop.bundle_contents') }}:</strong> {{ $contents }}</p>
+                        @endif
                         @if ($product->is_personalized)
                             <p class="mn-shop__muted">{{ __('shop.personalized') }}</p>
                         @elseif ($product->isDevice())

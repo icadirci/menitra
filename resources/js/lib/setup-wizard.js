@@ -115,23 +115,47 @@ export function setupWizard(config) {
             return list.map((d) => {
                 const owned = OWNABLE.includes(d.key) && this.owned[d.key];
                 const product = this.config.products?.[d.key] ?? null;
-                const buy = ! owned && product !== null && ! this.skip[d.key];
-                const qty = buy ? Math.min(d.qty, product.max) : d.qty;
+                const inSet = (this.config.bundles ?? []).some((b) => d.key in b.roles);
 
-                return { ...d, qty, owned, product, buy };
+                return { ...d, owned, product, available: product !== null || inSet, want: ! owned && ! this.skip[d.key] };
             });
         },
         toggleBuy(key) {
             this.skip[key] = ! this.skip[key];
         },
+        /**
+         * What we would supply: sets first (when every role they cover is
+         * still needed), then single products for what is left.
+         */
+        purchases() {
+            const rows = this.devices().filter((d) => d.want && d.available);
+            const remaining = Object.fromEntries(rows.map((d) => [d.key, d.qty]));
+            const lines = [];
+
+            for (const bundle of this.config.bundles ?? []) {
+                const roles = Object.entries(bundle.roles);
+                if (! roles.length || ! roles.every(([role]) => (remaining[role] ?? 0) > 0)) continue;
+                const qty = Math.min(bundle.max, ...roles.map(([role, per]) => Math.floor(remaining[role] / per)));
+                if (qty <= 0) continue;
+                roles.forEach(([role, per]) => { remaining[role] -= qty * per; });
+                lines.push({ product: bundle, qty, roles: roles.map(([role]) => role) });
+            }
+            for (const d of rows) {
+                if (remaining[d.key] > 0 && d.product) {
+                    lines.push({ product: d.product, qty: Math.min(remaining[d.key], d.product.max), roles: [d.key] });
+                }
+            }
+
+            return lines;
+        },
+        coveredBy(key) {
+            return this.purchases().filter((line) => line.roles.includes(key)).map((line) => line.product.name);
+        },
         bought() {
-            return this.devices().filter((d) => d.buy);
+            return this.purchases();
         },
         devicesTotal() {
-            return this.bought().reduce((sum, d) => sum + d.qty * d.product.price, 0);
-        },
-        ownable() {
-            return this.devices().filter((d) => OWNABLE.includes(d.key));
+            return this.purchases().reduce((sum, line) => sum + line.qty * line.product.price, 0);
         },
 
         // Installation -------------------------------------------------------
@@ -159,7 +183,9 @@ export function setupWizard(config) {
                 params.set('kitchen', 0);
             }
             // Quantities only; registration validates them and the shop prices them again.
-            this.bought().forEach((d) => params.set(`cart[${d.product.id}]`, d.qty));
+            const cart = {};
+            this.purchases().forEach((line) => { cart[line.product.id] = (cart[line.product.id] ?? 0) + line.qty; });
+            Object.entries(cart).forEach(([id, qty]) => params.set(`cart[${id}]`, qty));
 
             const query = params.toString();
 
@@ -184,14 +210,16 @@ export function setupWizard(config) {
                 lines.push(`${t.package}: ${plan.name}${this.withApp() ? ' ' + t.with_app : ''} (${this.fmt(this.total())}${t.per_month})`);
             }
 
-            const supply = this.devices().filter((d) => ! d.owned);
-            const label = (d) => (d.buy ? `${t.devices[d.key]}: ${d.product.name}` : t.devices[d.key]);
+            const supply = this.devices().filter((d) => d.want);
+
             const owned = this.devices().filter((d) => d.owned);
             if (supply.length) {
-                lines.push('', `${t.supply}:`, ...supply.map((d) => `- ${d.qty} × ${label(d)}`));
-                if (this.devicesTotal() > 0) {
-                    lines.push(`${t.devices_total}: ${this.fmt(this.devicesTotal())}`);
-                }
+                lines.push('', `${t.supply}:`, ...supply.map((d) => `- ${d.qty} × ${t.devices[d.key]}`));
+            }
+            const purchases = this.purchases();
+            if (purchases.length) {
+                lines.push('', `${t.products}:`, ...purchases.map((line) => `- ${line.qty} × ${line.product.name}${line.product.contents ? ` (${line.product.contents})` : ''}`));
+                lines.push(`${t.devices_total}: ${this.fmt(this.devicesTotal())}`);
             }
             if (owned.length) {
                 lines.push('', `${t.owned}:`, ...owned.map((d) => `- ${t.devices[d.key]}`));

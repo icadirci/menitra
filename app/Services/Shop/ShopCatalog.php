@@ -41,7 +41,7 @@ class ShopCatalog
     public function products(): Collection
     {
         return $this->products ??= $this->settings()->is_enabled
-            ? ShopProduct::query()->active()->with(['translations', 'images'])->orderBy('sort_order')->orderBy('id')->get()
+            ? ShopProduct::query()->active()->with(['translations', 'images', 'components.translations'])->orderBy('sort_order')->orderBy('id')->get()
             : new Collection;
     }
 
@@ -71,7 +71,19 @@ class ShopCatalog
      */
     public function recommended(SetupDeviceRole $role): ?ShopProduct
     {
-        return $this->devices()->first(fn (ShopProduct $product): bool => $product->setup_role === $role && $product->availableQuantity() > 0);
+        return $this->devices()->first(fn (ShopProduct $product): bool => ! $product->isBundle() && $product->setup_role === $role && $product->availableQuantity() > 0);
+    }
+
+    /**
+     * Sets on sale that cover at least one wizard role, in display order.
+     *
+     * @return Collection<int, ShopProduct>
+     */
+    public function bundles(): Collection
+    {
+        return $this->devices()
+            ->filter(fn (ShopProduct $product): bool => $product->isBundle() && $product->coveredRoles() !== [] && $product->availableQuantity() > 0)
+            ->values();
     }
 
     /**

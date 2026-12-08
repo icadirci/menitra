@@ -26,11 +26,12 @@ With "pay now" at registration the plan is paid first; the stands wait in the ca
 | Table | Scope | Notes |
 |---|---|---|
 | `shop_settings` | platform, single row | `is_enabled` (default closed), `shipping_amount`, `free_shipping_from`, delivery days, `notification_email`, on-site installation (`onsite_setup_*`, used by the [setup wizard](setup-wizard.md)) |
-| `shop_products` + translations | platform | price in kuruş (KDV included), image, `is_personalized`, `stock_quantity` (null = not tracked), `max_per_order`, `is_active`; since 2026-12-08 `kind` (QR stand / device), `setup_role`, `stock_status`, `supply_days` ([setup-wizard.md § S2](setup-wizard.md#s2-devices-in-the-shop)). Never deleted |
+| `shop_products` + translations | platform | price in kuruş (KDV included), image, `is_personalized`, `stock_quantity` (null = not tracked), `max_per_order`, `is_active`; since 2026-12-08 `kind` (QR stand / device), `setup_role`, `stock_status`, `supply_days` ([setup-wizard.md § S2](setup-wizard.md#s2-devices-in-the-shop)), per-unit `shipping_amount` ([§ S3](setup-wizard.md#s3-sets-shipping-per-product-pre-paired-devices)). Never deleted |
+| `shop_product_components` | platform | set → component device with quantity (sets of single devices, no nesting, ≤ 10 lines); written only by `ShopProduct::syncComponents()` |
 | `shop_product_images` | platform | additional images (`path`, `sort_order`, max 8) after the cover in `shop_products.image_path`; written only by `ShopProduct::syncGallery()`, removed files are deleted after commit |
 | `shop_cart_items` | tenant | product + QR code + quantity; stored so a registration choice survives verification on another device |
 | `shop_orders` | tenant | amounts (incl. `installation_amount` + `installation_province` for on-site installation), encrypted `delivery_address`, status timestamps, tracking |
-| `shop_order_items` | tenant | one line per product and QR code; name, price, code and label are snapshots (`qr_code_id` becomes null when a code is deleted) |
+| `shop_order_items` | tenant | one line per product and QR code; name, price, code, label and a set's `contents` are snapshots (`qr_code_id` becomes null when a code is deleted) |
 | `payments.shop_order_id` | tenant | a payment is for a plan period **or** one shop order (CHECK `payments_purpose`); order ↔ payment is 1:1 |
 
 ## Rules
