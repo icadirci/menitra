@@ -1,4 +1,4 @@
-@props(['page' => 'home'])
+@props(['page' => 'home', 'alternates' => null])
 
 @php
     use App\Support\MarketingUrl;
@@ -38,7 +38,7 @@
         </nav>
 
         <div class="flex shrink-0 items-center gap-2">
-            <x-marketing.language-switcher :page="$page" class="hidden xl:flex" />
+            <x-marketing.language-switcher :page="$page" :alternates="$alternates" class="hidden xl:flex" />
             @auth
                 <a href="{{ route('account') }}" class="hidden h-11 items-center rounded-input px-4 text-[15px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-white sm:inline-flex">{{ __('marketing.nav.account') }}</a>
             @else
@@ -77,7 +77,7 @@
             @else
                 <a href="{{ route('login') }}" class="flex min-h-12 items-center rounded-input px-3 text-base font-semibold text-ink no-underline hover:bg-forest-100">{{ __('marketing.nav.login') }}</a>
             @endauth
-            <x-marketing.language-switcher :page="$page" class="mt-2 px-3" />
+            <x-marketing.language-switcher :page="$page" :alternates="$alternates" class="mt-2 px-3" />
         </nav>
     </div>
 </header>

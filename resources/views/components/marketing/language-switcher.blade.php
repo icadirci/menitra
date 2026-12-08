@@ -1,9 +1,17 @@
-@props(['page' => 'home', 'dark' => false])
+@props(['page' => 'home', 'dark' => false, 'alternates' => null])
+
+@php
+    // Pages with their own alternates (blog posts, categories) link to the
+    // blog index of a language they are not translated into.
+    $links = $alternates === null
+        ? \App\Support\MarketingUrl::alternates($page)
+        : array_merge(\App\Support\MarketingUrl::alternates('blog'), $alternates);
+@endphp
 
 {{-- Plain links (works without JS); the current language is marked with aria-current. --}}
 <div {{ $attributes->class('flex items-center gap-1') }} role="group" aria-label="{{ __('marketing.language.label') }}">
     <x-ui.icon name="globe" :size="16" @class(['mr-1', 'text-[#8E938F]' => $dark, 'text-muted' => ! $dark]) />
-    @foreach (\App\Support\MarketingUrl::alternates($page) as $locale => $url)
+    @foreach ($links as $locale => $url)
         <a
             href="{{ $url }}"
             hreflang="{{ $locale }}"

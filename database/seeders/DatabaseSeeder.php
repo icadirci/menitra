@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
         // also runs ShowcaseSeeder) and the showcase photos. In production
         // ShowcaseSeeder and ShowcaseImageSeeder run on their own.
         if (! app()->isProduction()) {
-            $this->call([DemoSeeder::class, ShowcaseImageSeeder::class]);
+            $this->call([DemoSeeder::class, ShowcaseImageSeeder::class, BlogDemoSeeder::class]);
         }
     }
 }

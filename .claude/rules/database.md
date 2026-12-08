@@ -25,7 +25,7 @@
 - Translatable text exists only in `{entity}_translations` tables with `UNIQUE (parent_id, locale)`.
 - The tenant's default language is `tenants.default_locale` only; `tenant_locales` holds the enabled set and order (no `is_default`).
 - Fixed value sets use PHP enums stored as strings.
-- `jsonb` is allowed only where data is genuinely unstructured (theme settings, audit event meta).
+- `jsonb` is allowed only where data is genuinely unstructured (theme settings, audit event meta) and for ordered heterogeneous blocks written through a normaliser (`blog_post_translations.body`, `BlogBody`).
 - Use soft deletes on tenants, locations and menus; never purge tenant data automatically.
 
 ## Caching

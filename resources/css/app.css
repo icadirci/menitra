@@ -200,3 +200,173 @@
         max-width: none;
     }
 }
+
+/*
+ * Blog article text (resources/views/marketing/blog): Markdown output of
+ * BlogRenderer. Written here instead of @tailwindcss/typography (no new
+ * dependency); scoped to .blog-prose so CTAs and other blocks keep their own styles.
+ */
+@layer components {
+    .blog-prose {
+        color: var(--color-graphite);
+        font-size: 18px;
+        line-height: 1.75;
+        overflow-wrap: break-word;
+
+        & > :first-child {
+            margin-top: 0;
+        }
+
+        & :where(p, ul, ol, table, pre, blockquote, hr) {
+            margin-block: 0 1.25em;
+        }
+
+        & :where(h2, h3, h4) {
+            color: var(--color-ink);
+            font-family: var(--font-display);
+            font-weight: 700;
+            text-wrap: balance;
+            scroll-margin-top: 104px;
+        }
+
+        & h2 {
+            margin: 2.2em 0 0.6em;
+            font-size: clamp(26px, 3vw, 32px);
+            line-height: 1.15;
+            letter-spacing: -0.025em;
+        }
+
+        & h3 {
+            margin: 1.8em 0 0.5em;
+            font-size: clamp(21px, 2.3vw, 24px);
+            line-height: 1.25;
+            letter-spacing: -0.015em;
+        }
+
+        & h4 {
+            margin: 1.6em 0 0.4em;
+            font-size: 19px;
+        }
+
+        & :where(strong) {
+            color: var(--color-ink);
+            font-weight: 650;
+        }
+
+        & a {
+            color: var(--color-forest-700);
+            font-weight: 550;
+            text-decoration: underline;
+            text-decoration-color: rgb(31 77 59 / 0.35);
+            text-decoration-thickness: 1.5px;
+            text-underline-offset: 3px;
+            transition: text-decoration-color 0.15s;
+
+            &:hover {
+                text-decoration-color: currentColor;
+            }
+        }
+
+        & :where(ul, ol) {
+            padding-left: 1.4em;
+
+            & li {
+                margin-block: 0.4em;
+                padding-left: 0.25em;
+            }
+
+            & li::marker {
+                color: var(--color-forest-700);
+                font-weight: 600;
+            }
+        }
+
+        & ul {
+            list-style: disc;
+        }
+
+        & ol {
+            list-style: decimal;
+        }
+
+        & blockquote {
+            border-left: 3px solid var(--color-saffron-500);
+            padding-left: 1.1em;
+            color: var(--color-ink);
+            font-style: italic;
+        }
+
+        & hr {
+            margin-block: 2.5em;
+            border: 0;
+            border-top: 1px solid var(--color-line);
+        }
+
+        & :where(code) {
+            border-radius: var(--radius-label);
+            background: var(--color-forest-100);
+            padding: 0.15em 0.4em;
+            color: var(--color-forest-900);
+            font-size: 0.88em;
+        }
+
+        & pre {
+            overflow-x: auto;
+            border-radius: var(--radius-input);
+            background: var(--color-ink);
+            padding: 1em 1.2em;
+            color: var(--color-paper);
+            font-size: 15px;
+            line-height: 1.6;
+
+            & code {
+                background: none;
+                padding: 0;
+                color: inherit;
+            }
+        }
+
+        & img {
+            height: auto;
+            max-width: 100%;
+            border-radius: var(--radius-card);
+        }
+
+        & table {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            border-collapse: collapse;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        & :where(th, td) {
+            border-bottom: 1px solid var(--color-line);
+            padding: 0.7em 0.9em;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        & th {
+            background: var(--color-paper);
+            color: var(--color-ink);
+            font-weight: 650;
+            white-space: nowrap;
+        }
+    }
+
+    /* Callouts and FAQ answers: smaller text, tighter rhythm. */
+    .blog-prose--compact {
+        font-size: 16px;
+        line-height: 1.65;
+
+        & :where(p, ul, ol) {
+            margin-bottom: 0.75em;
+        }
+
+        & > :last-child {
+            margin-bottom: 0;
+        }
+    }
+}

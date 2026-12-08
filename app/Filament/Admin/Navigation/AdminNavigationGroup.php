@@ -12,6 +12,7 @@ enum AdminNavigationGroup implements HasLabel
     case Subscriptions;
     case Shop;
     case Website;
+    case Blog;
 
     public function getLabel(): string
     {
@@ -20,6 +21,7 @@ enum AdminNavigationGroup implements HasLabel
             self::Subscriptions => __('panels.admin.navigation.subscriptions'),
             self::Shop => __('shop.admin.navigation'),
             self::Website => __('panels.admin.navigation.website'),
+            self::Blog => __('blog.admin.navigation'),
         };
     }
 }

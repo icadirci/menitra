@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Marketing\BlogController;
+use App\Http\Controllers\Marketing\BlogCtaRedirectController;
 use App\Http\Controllers\Marketing\ContactController;
 use App\Http\Controllers\Marketing\HomeController;
 use App\Http\Controllers\Marketing\PricingController;
@@ -40,10 +42,23 @@ $marketingPaths = [
     'themes' => ['tr' => 'temalar', 'en' => 'themes'],
     'privacy' => ['tr' => 'gizlilik', 'en' => 'privacy'],
     'terms' => ['tr' => 'kullanim-kosullari', 'en' => 'terms'],
+    'blog' => ['tr' => 'blog', 'en' => 'blog'],
+    'blog_category' => ['tr' => 'kategori', 'en' => 'category'],
 ];
 
 Route::domain(config('tenancy.central_domain'))->group(function () use ($marketingPaths): void {
     Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+
+    // Blog (docs/architecture/blog.md): CTA click counter → redirect to the
+    // stored target, and the signed draft preview linked from /admin.
+    Route::get('blog/go/{cta}', BlogCtaRedirectController::class)
+        ->middleware('throttle:blog-cta')
+        ->where('cta', '[0-9A-Za-z]{26}')
+        ->name('blog.cta');
+    Route::get('blog/preview/{post}/{locale}', [BlogController::class, 'preview'])
+        ->middleware('signed')
+        ->where(['post' => '[0-9A-Za-z]{26}', 'locale' => '[a-z]{2}'])
+        ->name('blog.preview');
 
     foreach (config('locales.interface') as $locale) {
         Route::prefix(MarketingUrl::prefix($locale))
@@ -64,6 +79,15 @@ Route::domain(config('tenancy.central_domain'))->group(function () use ($marketi
                 Route::post($marketingPaths['contact'][$locale] ?? 'contact', [ContactController::class, 'store'])
                     ->middleware('throttle:contact')
                     ->name('contact.store');
+                // Blog: list, category lists, posts (one slug per language version).
+                $blog = $marketingPaths['blog'][$locale] ?? 'blog';
+                Route::get($blog, [BlogController::class, 'index'])->name('blog');
+                Route::get($blog.'/'.($marketingPaths['blog_category'][$locale] ?? 'category').'/{slug}', [BlogController::class, 'category'])
+                    ->where('slug', '[a-z0-9-]+')
+                    ->name('blog.category');
+                Route::get($blog.'/{slug}', [BlogController::class, 'show'])
+                    ->where('slug', '[a-z0-9-]+')
+                    ->name('blog.post');
                 // Legal drafts (lang/{locale}/legal.php; legal review pending).
                 Route::view($marketingPaths['privacy'][$locale] ?? 'privacy', 'marketing.legal', ['document' => 'privacy'])->name('privacy');
                 Route::view($marketingPaths['terms'][$locale] ?? 'terms', 'marketing.legal', ['document' => 'terms'])->name('terms');

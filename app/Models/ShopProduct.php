@@ -79,7 +79,7 @@ class ShopProduct extends Model
                 $product->setup_role = null;
             }
 
-            if ($product->isDirty('image_path') && $product->image_path !== null && ! PlatformMedia::owns($product->image_path)) {
+            if ($product->isDirty('image_path') && $product->image_path !== null && ! PlatformMedia::ownsIn($product->image_path, PlatformMedia::DIRECTORY)) {
                 throw new InvalidArgumentException('image_path must point to the shop media directory.');
             }
         });

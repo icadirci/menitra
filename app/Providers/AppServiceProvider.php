@@ -86,6 +86,9 @@ class AppServiceProvider extends ServiceProvider
         // Repeats per table are also absorbed by GuestWaiterCallService.
         RateLimiter::for('waiter-call', fn (Request $request) => Limit::perMinute((int) config('waiter_calls.rate_limit'))->by('waiter-call|'.$request->ip()));
 
+        // Blog CTA click counter (/blog/go/{cta}): a redirect that counts; per-IP ceiling against inflating the counters.
+        RateLimiter::for('blog-cta', fn (Request $request) => Limit::perMinute(30)->by('blog-cta|'.$request->ip()));
+
         // Payment provider callback / webhook (routes/billing.php).
         RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(60)->by('billing|'.$request->ip()));
 

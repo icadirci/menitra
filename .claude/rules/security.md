@@ -118,6 +118,12 @@
 - The setup wizard (`/kurulum`) is display only: it stores and submits nothing; its links carry quantities, never amounts, and registration validates them like the pricing calculator's hint.
 - Contact messages are only mailed (queued), never stored. The mail renders visitor input escaped (HTML view + plain text, no Markdown) and uses it only as Reply-To, never as From; names with line breaks are rejected.
 
+## Blog (docs/architecture/blog.md)
+- Blog posts, categories and CTAs are platform content edited by any platform role (`BlogPostPolicy`, `BlogCategoryPolicy`, `BlogCtaPolicy`); business users never reach them.
+- Post bodies are written only through `BlogPostService` → `BlogBody::normalise()` (allow-listed block types and fields, CTA ids that exist, images only under `platform/blog/`). Markdown is rendered with raw HTML stripped and unsafe links dropped; other text is escaped; JSON-LD is encoded with `JSON_HEX_TAG`/`JSON_HEX_AMP`/quotes.
+- Drafts and scheduled posts are reachable only through the `signed`, temporary preview route (`noindex`, `no-store`, no referrer).
+- `/blog/go/{cta}` redirects only to the stored CTA target (built-in target or a validated `custom_url`: `https://` or a site path); the query string never chooses the destination. It is throttled (`throttle:blog-cta`) and stores counters only — no IP, user agent, session or user id.
+
 ## Sessions and domains
 - The session cookie is bound to the central domain only, never `.menitra.com`, so tenant subdomains never receive auth cookies.
 - Slugs are validated against the reserved list in `config/tenancy.php` and the slug format rule.

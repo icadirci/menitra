@@ -1,4 +1,4 @@
-@props(['page' => 'home'])
+@props(['page' => 'home', 'alternates' => null])
 
 {{--
     $contact (ContactDetails, /admin site settings) and $restaurantApp
@@ -21,6 +21,7 @@
         __('marketing.footer.menitra') => [
             ['label' => __('marketing.nav.pricing'), 'href' => MarketingUrl::to('pricing')],
             ['label' => __('marketing.footer.how'), 'href' => MarketingUrl::to('home', fragment: 'senkron')],
+            ['label' => __('blog.nav'), 'href' => MarketingUrl::to('blog')],
             ['label' => __('marketing.footer.demo'), 'href' => MarketingUrl::to('contact').'?subject=demo'],
             ['label' => __('marketing.footer.contact'), 'href' => MarketingUrl::to('contact')],
         ],
@@ -117,7 +118,7 @@
                 {{-- Shown by google-tag.js only while the Ads tag is configured. --}}
                 <button type="button" data-consent-open hidden class="cursor-pointer text-[#8A918D] hover:text-saffron-500">{{ __('marketing.consent.settings') }}</button>
             </nav>
-            <x-marketing.language-switcher :page="$page" dark />
+            <x-marketing.language-switcher :page="$page" :alternates="$alternates" dark />
         </div>
     </div>
 </footer>

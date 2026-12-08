@@ -25,7 +25,7 @@ class ShopProductImage extends Model
     protected static function booted(): void
     {
         static::saving(function (self $image): void {
-            if (! PlatformMedia::owns($image->path)) {
+            if (! PlatformMedia::ownsIn($image->path, PlatformMedia::DIRECTORY)) {
                 throw new InvalidArgumentException('path must point to the shop media directory.');
             }
         });

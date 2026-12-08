@@ -1,14 +1,19 @@
 {!! '<'.'?xml version="1.0" encoding="UTF-8"?>' !!}
-{{-- sitemap.xml: $pages = list<array<locale, url>> (MarketingUrl::alternates()). --}}
+{{-- sitemap.xml: $entries = list<{alternates: array<locale, url>, lastmod: ?string}> (SitemapController). --}}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-@foreach ($pages as $alternates)
-@foreach ($alternates as $url)
+@foreach ($entries as $entry)
+@foreach ($entry['alternates'] as $url)
     <url>
         <loc>{{ $url }}</loc>
-@foreach ($alternates as $locale => $alternate)
+@if ($entry['lastmod'])
+        <lastmod>{{ $entry['lastmod'] }}</lastmod>
+@endif
+@foreach ($entry['alternates'] as $locale => $alternate)
         <xhtml:link rel="alternate" hreflang="{{ $locale }}" href="{{ $alternate }}"/>
 @endforeach
-        <xhtml:link rel="alternate" hreflang="x-default" href="{{ $alternates[config('locales.default')] }}"/>
+@if (isset($entry['alternates'][config('locales.default')]))
+        <xhtml:link rel="alternate" hreflang="x-default" href="{{ $entry['alternates'][config('locales.default')] }}"/>
+@endif
     </url>
 @endforeach
 @endforeach

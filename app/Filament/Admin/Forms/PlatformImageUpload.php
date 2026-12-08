@@ -19,7 +19,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 final class PlatformImageUpload
 {
-    public static function make(string $field): FileUpload
+    public static function make(string $field, string $directory = PlatformMedia::DIRECTORY): FileUpload
     {
         $type = MediaType::Item;
 
@@ -27,7 +27,7 @@ final class PlatformImageUpload
             ->image()
             ->disk(TenantMediaPath::DISK)
             ->visibility('public')
-            ->directory(PlatformMedia::DIRECTORY)
+            ->directory($directory)
             ->acceptedFileTypes($type->mimeTypes())
             ->maxSize($type->maxKilobytes())
             ->preventFilePathTampering()
@@ -41,6 +41,6 @@ final class PlatformImageUpload
                     }
                 },
             ])
-            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => app(PlatformMedia::class)->store($file));
+            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => app(PlatformMedia::class)->store($file, $directory));
     }
 }

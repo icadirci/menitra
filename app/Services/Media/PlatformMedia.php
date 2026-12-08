@@ -12,21 +12,31 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Images of platform records (shop products) on the `media` disk:
- * platform/shop/{uuid}.{ext}, outside every tenant prefix. Same checks as
- * tenant images: sniffed MIME type, re-encoded with gd.
+ * Images of platform records on the `media` disk, outside every tenant
+ * prefix: platform/shop/{uuid}.{ext} (shop products) and
+ * platform/blog/{uuid}.{ext} (blog covers, body images, CTA images). Same
+ * checks as tenant images: sniffed MIME type, re-encoded with gd.
  */
 final class PlatformMedia
 {
     public const string DIRECTORY = 'platform/shop';
 
+    public const string BLOG_DIRECTORY = 'platform/blog';
+
+    /** @var list<string> */
+    private const array DIRECTORIES = [self::DIRECTORY, self::BLOG_DIRECTORY];
+
     public function __construct(private readonly ImageNormalizer $images) {}
 
-    public function store(UploadedFile $file): string
+    public function store(UploadedFile $file, string $directory = self::DIRECTORY): string
     {
+        if (! in_array($directory, self::DIRECTORIES, true)) {
+            throw new RuntimeException('Unknown platform media directory.');
+        }
+
         $this->images->normalize($file, MediaType::Item);
 
-        $path = $file->storePubliclyAs(self::DIRECTORY, TenantMediaPath::fileName($file), TenantMediaPath::DISK);
+        $path = $file->storePubliclyAs($directory, TenantMediaPath::fileName($file), TenantMediaPath::DISK);
 
         return $path === false ? throw new RuntimeException('The image could not be stored.') : $path;
     }
@@ -40,7 +50,18 @@ final class PlatformMedia
 
     public static function owns(string $path): bool
     {
-        return preg_match('#^'.preg_quote(self::DIRECTORY, '#').'/[0-9a-f-]{36}\.(jpg|png|webp)$#D', $path) === 1;
+        foreach (self::DIRECTORIES as $directory) {
+            if (preg_match('#^'.preg_quote($directory, '#').'/[0-9a-f-]{36}\.(jpg|png|webp)$#D', $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function ownsIn(string $path, string $directory): bool
+    {
+        return str_starts_with($path, $directory.'/') && self::owns($path);
     }
 
     public static function url(string $path): string
