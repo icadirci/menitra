@@ -58,11 +58,12 @@ class ShopCheckoutService
     /**
      * @param  array<string, mixed>  $address
      * @param  int  $expectedTotal  the total the owner saw; a different one now is refused
+     * @param  bool  $installation  on-site installation in the delivery province (devices only)
      * @return string the provider's payment page URL, or the bank transfer page
      *
      * @throws AuthorizationException|CheckoutNotAllowedException|ValidationException
      */
-    public function start(Tenant $tenant, User $user, array $address, ?string $note, int $expectedTotal, string $ip, string $locale, PaymentMethod $method = PaymentMethod::Card): string
+    public function start(Tenant $tenant, User $user, array $address, ?string $note, int $expectedTotal, string $ip, string $locale, PaymentMethod $method = PaymentMethod::Card, bool $installation = false): string
     {
         if (! $this->context->check() || $this->context->id() !== (int) $tenant->getKey()) {
             throw new CrossTenantWriteException('A shop order can only be placed for the tenant in the current TenantContext.');
@@ -88,8 +89,12 @@ class ShopCheckoutService
         }
 
         $profile = $this->profiles->current() ?? throw CheckoutNotAllowedException::because('billing_profile_missing');
-        $quote = $this->cart->quote();
+        $quote = $this->cart->quote($installation ? $delivery['city'] : null);
         $this->ensureBuyable($quote);
+
+        if ($installation && ! $quote->hasInstallation()) {
+            throw CheckoutNotAllowedException::because('shop_installation_unavailable');
+        }
 
         if ($quote->total->minor !== $expectedTotal) {
             throw CheckoutNotAllowedException::because('shop_price_changed');
@@ -162,6 +167,8 @@ class ShopCheckoutService
             'currency' => $quote->total->currency,
             'subtotal_amount' => $quote->subtotal->minor,
             'shipping_amount' => $quote->shipping->minor,
+            'installation_amount' => $quote->installation?->minor ?? 0,
+            'installation_province' => $quote->installationProvince,
             'total_amount' => $quote->total->minor,
             'contact_email' => $profile->email,
             'delivery_address' => $delivery,
@@ -215,6 +222,10 @@ class ShopCheckoutService
 
         if (! $order->shipping()->isZero()) {
             $lines[] = new CheckoutLine('shipping', __('shop.checkout.shipping', [], $locale), $order->shipping(), physical: true);
+        }
+
+        if (! $order->installation()->isZero()) {
+            $lines[] = new CheckoutLine('installation', __('shop.checkout.installation', ['province' => $order->installation_province], $locale), $order->installation());
         }
 
         return new CheckoutRequest(

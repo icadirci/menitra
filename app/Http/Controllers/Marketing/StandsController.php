@@ -17,7 +17,7 @@ class StandsController extends Controller
     public function __invoke(ShopCatalog $catalog): View
     {
         return view('marketing.stands', [
-            'products' => $catalog->products(),
+            'products' => $catalog->stands(),
             'settings' => $catalog->settings(),
         ]);
     }

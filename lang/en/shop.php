@@ -8,11 +8,23 @@ declare(strict_types=1);
 
 return [
 
-    'title' => 'QR stand shop',
-    'subheading' => 'Order ready-made QR stands for your tables, printed with your QR code and delivered to your address.',
+    'title' => 'Shop',
+    'subheading' => 'QR stands printed with your code and devices tested with our apps, delivered to your address.',
     'empty' => 'There are no products on sale right now.',
     'added' => 'Added to cart',
     'sold_out' => 'Sold out',
+    'on_order' => 'Supplied on order',
+    'on_order_days' => 'Supplied on order · :days business days',
+    'apps_installed' => 'Arrives with the apps installed and tested',
+    'kinds' => [
+        'qr_stand' => 'QR stands',
+        'device' => 'Devices',
+    ],
+    'stock_statuses' => [
+        'in_stock' => 'In stock',
+        'on_order' => 'Supplied on order',
+        'out_of_stock' => 'Sold out',
+    ],
     'free' => 'Free',
     'per_unit' => 'each',
     'gallery' => 'Product images',
@@ -26,7 +38,7 @@ return [
     'order_number' => 'Order no.',
     'tracking' => 'Shipping',
     'track' => 'Track parcel',
-    'payment_label' => 'QR stand order',
+    'payment_label' => 'Shop order',
     'delivery_days' => 'Estimated delivery: :min–:max business days.',
     'delivery_days_exact' => 'Estimated delivery: :days business days.',
     'free_shipping_from' => 'Free shipping on orders of :amount or more.',
@@ -88,6 +100,10 @@ return [
         'shipping' => 'Shipping',
         'total' => 'Total',
         'terms' => 'I have checked my order, the chosen QR codes and the delivery address, and',
+        'installation' => 'On-site installation (:province)',
+        'installation_option' => 'I want on-site installation',
+        'installation_help' => 'Our team sets up the devices at your business and shows your staff around. :home_amount in :home, :amount in other provinces. The fee follows the delivery province.',
+        'installation_free' => 'free',
     ],
     'orders' => [
         'title' => 'My orders',
@@ -115,6 +131,8 @@ return [
     'register' => [
         'title' => 'Would you like QR stands for your tables?',
         'help' => 'Optional. Choose a quantity; the delivery address and payment follow in the panel after you verify your email.',
+        'devices_title' => 'Devices you picked in the setup wizard',
+        'devices_help' => 'Change the quantities or set them to 0. Delivery address, on-site installation and payment are taken in the panel after you verify your email.',
     ],
     'marketing' => [
         'nav' => 'QR stands',
@@ -141,7 +159,7 @@ return [
             'intro' => 'Your order for :business was cancelled. Your payment will be refunded to the card you used.',
         ],
         'admin' => [
-            'subject' => 'New stand order – :number',
+            'subject' => 'New shop order – :number',
             'intro' => ':business placed a new order.',
         ],
     ],
@@ -183,11 +201,18 @@ return [
             'stock' => 'Stock',
             'stock_help' => 'Empty = stock is not tracked. Every paid order reduces it.',
             'personalized' => 'Printed with a QR code',
-            'personalized_help' => 'When on, the customer chooses which QR codes to print.',
+            'personalized_help' => 'When on, the customer chooses which QR codes to print. Not used for devices.',
+            'kind' => 'Product type',
+            'setup_role' => 'Slot in the setup wizard',
+            'setup_role_help' => 'The wizard recommends the first device on sale (by order) for this role. Leave empty to show the device only in the shop.',
+            'stock_status' => 'Stock status',
+            'stock_status_help' => 'Supplied on order: no stock is held, the product can always be ordered and the supply time is shown.',
+            'supply_days' => 'Supply time (business days)',
             'active' => 'On sale',
             'active_help' => 'Products are never deleted; switch off to withdraw.',
         ],
         'orders' => [
+            'installation' => 'On-site installation',
             'singular' => 'Order',
             'plural' => 'Orders',
             'carrier' => 'Courier',

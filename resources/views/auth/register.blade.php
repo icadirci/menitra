@@ -75,6 +75,34 @@
                     @if ($restaurantApp ?? null)
                         @include('auth.partials.register-restaurant-app')
                     @endif
+                    @if (($wizardDevices ?? collect())->isNotEmpty())
+                        <fieldset class="flex flex-col gap-2.5">
+                            <legend class="mb-1 text-[15px] font-semibold text-ink">{{ __('shop.register.devices_title') }}</legend>
+                            <p class="text-[13px] text-muted">{{ __('shop.register.devices_help') }}</p>
+                            @foreach ($wizardDevices as $product)
+                                @php($available = $product->availableQuantity())
+                                <div class="flex items-center gap-3 rounded-input border border-line-strong px-3 py-2.5">
+                                    @if ($product->imageUrl())
+                                        <img src="{{ $product->imageUrl() }}" alt="" width="56" height="56" loading="lazy" class="size-14 shrink-0 rounded-lg object-cover">
+                                    @endif
+                                    <label for="device-{{ $product->public_id }}" class="flex min-w-0 flex-1 flex-col">
+                                        <span class="text-[15px] font-semibold text-ink">{{ $product->translate()?->name }}</span>
+                                        <span class="text-[13px] text-muted">{{ __('shop.unit_price', ['amount' => $product->price()->format(omitZeroFraction: true)]) }}@if ($availability = $product->availabilityText()) · {{ $availability }}@endif</span>
+                                    </label>
+                                    <input
+                                        id="device-{{ $product->public_id }}"
+                                        type="number"
+                                        inputmode="numeric"
+                                        name="stands[{{ $product->public_id }}]"
+                                        value="{{ is_array(old('stands')) && is_scalar(old('stands')[$product->public_id] ?? null) ? old('stands')[$product->public_id] : $cartSelection[$product->public_id] }}"
+                                        min="0"
+                                        max="{{ $available }}"
+                                        class="h-11 w-20 rounded-input border border-line-strong px-2 text-center text-[15px]"
+                                    >
+                                </div>
+                            @endforeach
+                        </fieldset>
+                    @endif
                     @if (($standProducts ?? collect())->isNotEmpty())
                         <fieldset class="flex flex-col gap-2.5">
                             <legend class="mb-1 text-[15px] font-semibold text-ink">{{ __('shop.register.title') }}</legend>
@@ -94,7 +122,7 @@
                                         type="number"
                                         inputmode="numeric"
                                         name="stands[{{ $product->public_id }}]"
-                                        value="{{ is_array(old('stands')) && is_scalar(old('stands')[$product->public_id] ?? null) ? old('stands')[$product->public_id] : (($selectedStand ?? null) === $product->public_id && $available > 0 ? 1 : 0) }}"
+                                        value="{{ is_array(old('stands')) && is_scalar(old('stands')[$product->public_id] ?? null) ? old('stands')[$product->public_id] : (($cartSelection ?? [])[$product->public_id] ?? (($selectedStand ?? null) === $product->public_id && $available > 0 ? 1 : 0)) }}"
                                         min="0"
                                         max="{{ $available }}"
                                         @disabled($available === 0)

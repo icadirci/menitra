@@ -8,6 +8,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\RegisteredResponse;
 use App\Models\Plan;
+use App\Models\ShopProduct;
 use App\Services\Billing\BillingCalculator;
 use App\Services\Marketing\MarketingContent;
 use App\Services\Shop\ShopCatalog;
@@ -51,14 +52,20 @@ class FortifyServiceProvider extends ServiceProvider
             $trialPlan = $plan ?? Plan::query()->active()->where('code', config('subscriptions.default_plan'))->first();
             $maxAppBranches = $restaurantApp !== null && $trialPlan !== null ? app(BillingCalculator::class)->maxAppBranches($trialPlan) : null;
 
+            $catalog = app(ShopCatalog::class);
+            $cartSelection = $catalog->selectionFromQuery($request->query('cart'));
+
             return view('auth.register', [
                 'selectedPlan' => $plan,
                 'restaurantApp' => $restaurantApp,
                 'appSelection' => $restaurantApp !== null ? RestaurantAppSelection::fromQuery($request->query(), $maxAppBranches) : null,
                 'appMaxBranches' => $maxAppBranches,
                 // QR stands offered next to the sign-up (empty while the shop is closed).
-                'standProducts' => app(ShopCatalog::class)->products(),
+                'standProducts' => $catalog->stands(),
                 'selectedStand' => $request->query('stand'),
+                // ?cart[public_id]=quantity from the setup wizard: devices and stands it recommended.
+                'cartSelection' => $cartSelection,
+                'wizardDevices' => $catalog->devices()->filter(fn (ShopProduct $product): bool => isset($cartSelection[$product->public_id]))->values(),
             ]);
         });
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));

@@ -104,6 +104,14 @@ class ViewReceipt extends Page
             if (! $order->shipping()->isZero()) {
                 $lines[] = ['label' => __('shop.checkout.shipping'), 'detail' => null, 'amount' => $order->shipping()->format()];
             }
+
+            if ($order->installation_province !== null) {
+                $lines[] = [
+                    'label' => __('shop.checkout.installation', ['province' => $order->installation_province]),
+                    'detail' => null,
+                    'amount' => $order->installation()->isZero() ? __('shop.free') : $order->installation()->format(),
+                ];
+            }
         }
 
         if ($payment->extra_locations > 0) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Enums\ShopProductKind;
 use App\Filament\App\Navigation\AppNavigationGroup;
 use App\Filament\App\Support\PanelContext;
 use App\Filament\App\Support\ServiceCall;
@@ -22,7 +23,8 @@ use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
- * QR stand shop: product cards and "add to cart" (docs/architecture/shop.md).
+ * Shop: QR stand and device cards and "add to cart" (docs/architecture/shop.md,
+ * setup-wizard.md § S2).
  * Owner-only (TenantPolicy::manageSettings), checked again in ShopCart.
  */
 class Shop extends Page
@@ -175,6 +177,10 @@ class Shop extends Page
 
         return [
             'products' => $catalog->products(),
+            'groups' => array_values(array_filter([
+                ['key' => 'devices', 'label' => ShopProductKind::Device->label(), 'products' => $catalog->devices()],
+                ['key' => 'stands', 'label' => ShopProductKind::QrStand->label(), 'products' => $catalog->stands()],
+            ], fn (array $group): bool => $group['products']->isNotEmpty())),
             'notes' => array_values(array_filter([
                 __('billing.checkout.summary.vat_included'),
                 $settings->freeShippingFrom() !== null ? __('shop.free_shipping_from', ['amount' => $settings->freeShippingFrom()->format(omitZeroFraction: true)]) : null,

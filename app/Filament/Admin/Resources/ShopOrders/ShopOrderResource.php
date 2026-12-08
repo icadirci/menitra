@@ -34,7 +34,7 @@ use UnitEnum;
 use ZipArchive;
 
 /**
- * Orders of the QR stand shop: list, details (delivery address), printable QR
+ * Shop orders (QR stands and devices): list, details (delivery address), printable QR
  * files and the fulfilment steps. List page only; a Livewire page holding the
  * tenant-owned record would reload it through the fail-closed scope. Reads and
  * writes go through ShopOrderAdminService.
@@ -205,7 +205,15 @@ class ShopOrderResource extends Resource
                 ->listWithLineBreaks(),
             TextEntry::make('amounts')
                 ->label(__('shop.checkout.total'))
-                ->state($order->subtotal()->format().' + '.$order->shipping()->format().' = '.$order->total()->format()),
+                ->state($order->subtotal()->format().' + '.$order->shipping()->format()
+                    .($order->installation_province !== null ? ' + '.$order->installation()->format() : '')
+                    .' = '.$order->total()->format()),
+            TextEntry::make('installation')
+                ->label(__('shop.admin.orders.installation'))
+                ->state(__('shop.checkout.installation', ['province' => $order->installation_province]))
+                ->badge()
+                ->color('warning')
+                ->visible($order->installation_province !== null),
             TextEntry::make('address')
                 ->label(__('shop.checkout.address'))
                 ->state($order->addressLines())

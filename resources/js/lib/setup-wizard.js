@@ -24,6 +24,8 @@ export function setupWizard(config) {
         kitchen: 'screen',
         owned: { pos_pc: false, receipt_printer: false, kitchen_display: false, kitchen_printer: false, waiter_phone: true },
         onsite: false,
+        // Role keys the visitor does not want from us (default: supply every recommended product not owned).
+        skip: {},
         province: config.onsite?.home ?? '',
         step: 0,
         done: false,
@@ -110,7 +112,23 @@ export function setupWizard(config) {
             }
             list.push({ key: 'qr_stand', qty: (this.tables > 0 ? this.tables : 1) * b });
 
-            return list.map((d) => ({ ...d, owned: OWNABLE.includes(d.key) && this.owned[d.key] }));
+            return list.map((d) => {
+                const owned = OWNABLE.includes(d.key) && this.owned[d.key];
+                const product = this.config.products?.[d.key] ?? null;
+                const buy = ! owned && product !== null && ! this.skip[d.key];
+                const qty = buy ? Math.min(d.qty, product.max) : d.qty;
+
+                return { ...d, qty, owned, product, buy };
+            });
+        },
+        toggleBuy(key) {
+            this.skip[key] = ! this.skip[key];
+        },
+        bought() {
+            return this.devices().filter((d) => d.buy);
+        },
+        devicesTotal() {
+            return this.bought().reduce((sum, d) => sum + d.qty * d.product.price, 0);
         },
         ownable() {
             return this.devices().filter((d) => OWNABLE.includes(d.key));
@@ -140,6 +158,8 @@ export function setupWizard(config) {
                 params.set('waiter', this.extraWaiters());
                 params.set('kitchen', 0);
             }
+            // Quantities only; registration validates them and the shop prices them again.
+            this.bought().forEach((d) => params.set(`cart[${d.product.id}]`, d.qty));
 
             const query = params.toString();
 
@@ -165,9 +185,13 @@ export function setupWizard(config) {
             }
 
             const supply = this.devices().filter((d) => ! d.owned);
+            const label = (d) => (d.buy ? `${t.devices[d.key]}: ${d.product.name}` : t.devices[d.key]);
             const owned = this.devices().filter((d) => d.owned);
             if (supply.length) {
-                lines.push('', `${t.supply}:`, ...supply.map((d) => `- ${d.qty} × ${t.devices[d.key]}`));
+                lines.push('', `${t.supply}:`, ...supply.map((d) => `- ${d.qty} × ${label(d)}`));
+                if (this.devicesTotal() > 0) {
+                    lines.push(`${t.devices_total}: ${this.fmt(this.devicesTotal())}`);
+                }
             }
             if (owned.length) {
                 lines.push('', `${t.owned}:`, ...owned.map((d) => `- ${t.devices[d.key]}`));

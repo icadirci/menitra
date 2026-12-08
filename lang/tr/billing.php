@@ -16,7 +16,7 @@ return [
         'renewal' => 'Yenileme',
         'resubscription' => 'Yeniden abonelik',
         'upgrade' => 'Paket yükseltme',
-        'shop_order' => 'QR stand siparişi',
+        'shop_order' => 'Mağaza siparişi',
     ],
 
     'profile_types' => [
@@ -35,6 +35,7 @@ return [
         'shop_cart_empty' => 'Sepetinizde satın alınabilecek ürün yok.',
         'shop_stock' => ':product için en fazla :max adet sipariş verilebilir.',
         'shop_price_changed' => 'Sepetinizdeki fiyatlar güncellendi. Yeni toplamı kontrol edip tekrar deneyin.',
+        'shop_installation_unavailable' => 'Yerinde kurulum bu sipariş için seçilemiyor. Sepette cihaz olmalı ve teslimat ili seçilmeli.',
         'not_allowed' => 'Şu anda ödeme yapılamıyor.',
         'prepaid_limit' => 'Aboneliğiniz izin verilen en uzun süreye kadar önceden ödenmiş durumda. Süreyi :date tarihinden itibaren tekrar uzatabilirsiniz.',
         'periods_not_allowed' => 'Bu ödemede en fazla :max yıl seçebilirsiniz.',
@@ -333,7 +334,7 @@ return [
             'plural' => 'Havale/EFT ödemeleri',
             'purpose' => 'Konu',
             'notified_at' => 'Bildirildi',
-            'shop_order' => 'Stand siparişi :number',
+            'shop_order' => 'Mağaza siparişi :number',
             'upgrade' => ':plan paketine yükseltme',
             'approve' => 'Onayla',
             'approve_heading' => ':reference ödemesini onayla',

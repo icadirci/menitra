@@ -139,6 +139,9 @@ class ShopOrders extends Page implements HasTable
                 ->state($order->items->map(fn (ShopOrderItem $item): string => $item->summary().' — '.$item->total($order->currency)->format())->all())
                 ->listWithLineBreaks(),
             TextEntry::make('shipping_text')->label(__('shop.checkout.shipping'))->state($order->shipping()->isZero() ? __('shop.free') : $order->shipping()->format()),
+            $order->installation_province !== null ? TextEntry::make('installation_text')
+                ->label(__('shop.checkout.installation', ['province' => $order->installation_province]))
+                ->state($order->installation()->isZero() ? __('shop.free') : $order->installation()->format()) : null,
             TextEntry::make('total_text')->label(__('shop.checkout.total'))->state($order->total()->format()),
             TextEntry::make('address')->label(__('shop.checkout.address'))->state($order->addressLines())->listWithLineBreaks(),
             $order->customer_note !== null ? TextEntry::make('customer_note')->label(__('shop.checkout.note'))->state($order->customer_note) : null,

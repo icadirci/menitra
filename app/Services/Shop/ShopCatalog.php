@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Shop;
 
+use App\Enums\SetupDeviceRole;
+use App\Enums\ShopProductKind;
 use App\Models\ShopProduct;
 use App\Models\ShopSetting;
 use Illuminate\Database\Eloquent\Collection;
@@ -41,6 +43,62 @@ class ShopCatalog
         return $this->products ??= $this->settings()->is_enabled
             ? ShopProduct::query()->active()->with(['translations', 'images'])->orderBy('sort_order')->orderBy('id')->get()
             : new Collection;
+    }
+
+    /**
+     * QR stands on sale (marketing stands page, registration).
+     *
+     * @return Collection<int, ShopProduct>
+     */
+    public function stands(): Collection
+    {
+        return $this->products()->where('kind', ShopProductKind::QrStand)->values();
+    }
+
+    /**
+     * Devices on sale.
+     *
+     * @return Collection<int, ShopProduct>
+     */
+    public function devices(): Collection
+    {
+        return $this->products()->where('kind', ShopProductKind::Device)->values();
+    }
+
+    /**
+     * The device the setup wizard recommends for a role: the first one on
+     * sale with that role (sort order), or null.
+     */
+    public function recommended(SetupDeviceRole $role): ?ShopProduct
+    {
+        return $this->devices()->first(fn (ShopProduct $product): bool => $product->setup_role === $role && $product->availableQuantity() > 0);
+    }
+
+    /**
+     * The setup wizard's ?cart[public_id]=quantity hint for the registration
+     * form. Visitor input: unknown products and invalid quantities are
+     * dropped, quantities are capped at what one order may contain.
+     *
+     * @return array<string, int> public_id => quantity
+     */
+    public function selectionFromQuery(mixed $query): array
+    {
+        if (! is_array($query)) {
+            return [];
+        }
+
+        $selection = [];
+
+        foreach ($query as $publicId => $quantity) {
+            $product = $this->find($publicId);
+            $quantity = is_string($quantity) || is_int($quantity) ? filter_var($quantity, FILTER_VALIDATE_INT) : false;
+
+            if ($product !== null && $quantity !== false && $quantity > 0 && $product->availableQuantity() > 0) {
+                $selection[$product->public_id] = min($quantity, $product->availableQuantity());
+            }
+        }
+
+        return $selection;
     }
 
     public function find(mixed $publicId): ?ShopProduct

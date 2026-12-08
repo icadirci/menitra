@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Shop;
 
 use App\Enums\ShopOrderStatus;
+use App\Enums\ShopStockStatus;
 use App\Exceptions\CrossTenantWriteException;
 use App\Filament\App\Pages\ShopOrders;
 use App\Mail\NewShopOrderMail;
@@ -42,10 +43,10 @@ class ShopOrderService
             $order->paid_at = $paidAt;
 
             foreach ($this->quantities($order) as $productId => $quantity) {
-                ShopProduct::query()->whereKey($productId)->whereNotNull('stock_quantity')->decrement('stock_quantity', $quantity);
+                ShopProduct::query()->whereKey($productId)->where('stock_status', ShopStockStatus::InStock)->whereNotNull('stock_quantity')->decrement('stock_quantity', $quantity);
             }
 
-            if (ShopProduct::query()->whereKey(array_keys($this->quantities($order)))->where('stock_quantity', '<', 0)->exists()) {
+            if (ShopProduct::query()->whereKey(array_keys($this->quantities($order)))->where('stock_status', ShopStockStatus::InStock)->where('stock_quantity', '<', 0)->exists()) {
                 Log::warning('Shop stock is below zero after a paid order.', ['order' => $order->public_id]);
             }
 
@@ -111,7 +112,7 @@ class ShopOrderService
             $order->cancelled_at = CarbonImmutable::now();
 
             foreach ($this->quantities($order) as $productId => $quantity) {
-                ShopProduct::query()->whereKey($productId)->whereNotNull('stock_quantity')->increment('stock_quantity', $quantity);
+                ShopProduct::query()->whereKey($productId)->where('stock_status', ShopStockStatus::InStock)->whereNotNull('stock_quantity')->increment('stock_quantity', $quantity);
             }
 
             $this->mailCustomer($order, ShopOrderStatus::Cancelled);
@@ -183,7 +184,11 @@ class ShopOrderService
             status: $status,
             orderNumber: (string) $order->order_number,
             businessName: $this->businessName($tenant),
-            lines: $order->items()->orderBy('id')->get()->map(fn (ShopOrderItem $item): string => $item->summary())->all(),
+            lines: [
+                ...$order->items()->orderBy('id')->get()->map(fn (ShopOrderItem $item): string => $item->summary())->all(),
+                // The installation is scheduled with the business; the mail names it so the owner expects the call.
+                ...($order->installation_province !== null ? [__('shop.checkout.installation', ['province' => $order->installation_province], $locale)] : []),
+            ],
             totalMinor: $order->total_amount,
             currency: $order->currency,
             url: ShopOrders::getUrl(panel: 'app', tenant: $tenant),

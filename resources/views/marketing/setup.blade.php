@@ -173,9 +173,22 @@
                                         @foreach ($devices as $key => $device)
                                             <span class="text-sm text-muted" x-show="device.key === '{{ $key }}'">{{ $device['need'] }}</span>
                                         @endforeach
-                                        <span class="text-sm font-semibold" x-bind:class="device.owned ? 'text-forest-700' : 'text-[#8A5A14]'" x-text="device.owned ? @js(__('marketing.setup.result.have')) : @js(__('marketing.setup.result.supply'))"></span>
+                                        <span class="text-sm font-semibold" x-bind:class="device.owned ? 'text-forest-700' : 'text-[#8A5A14]'" x-show="device.owned || ! device.product" x-text="device.owned ? @js(__('marketing.setup.result.have')) : @js(__('marketing.setup.result.supply'))"></span>
+                                        <template x-if="! device.owned && device.product">
+                                            <label class="mt-1 flex cursor-pointer items-center gap-3 rounded-[14px] border p-2.5" x-bind:class="device.buy ? 'border-forest-700 bg-forest-100' : 'border-line'">
+                                                <input type="checkbox" class="size-5 shrink-0 accent-forest-700" x-bind:checked="device.buy" x-on:change="toggleBuy(device.key)">
+                                                <img x-show="device.product.image" x-bind:src="device.product.image" alt="" width="44" height="44" loading="lazy" class="size-11 shrink-0 rounded-lg object-cover">
+                                                <span class="flex min-w-0 flex-col text-sm">
+                                                    <span class="font-semibold"><span>{{ __('marketing.setup.result.buy') }}</span>: <span x-text="device.product.name"></span></span>
+                                                    <span class="text-muted"><span x-text="fmt(device.product.price)"></span> {{ __('shop.per_unit') }}<span x-show="device.product.availability" x-text="' · ' + device.product.availability"></span></span>
+                                                </span>
+                                            </label>
+                                        </template>
                                     </div>
-                                    <span class="shrink-0 rounded-full bg-paper px-3 py-1 font-display font-bold tabular-nums" x-text="'× ' + device.qty"></span>
+                                    <div class="flex shrink-0 flex-col items-end gap-1">
+                                        <span class="rounded-full bg-paper px-3 py-1 font-display font-bold tabular-nums" x-text="'× ' + device.qty"></span>
+                                        <span class="text-sm font-semibold tabular-nums" x-show="device.buy" x-text="fmt(device.qty * device.product.price)"></span>
+                                    </div>
                                 </li>
                             </template>
                             <li class="flex items-start justify-between gap-4 py-4" x-show="mode === 'app'">
@@ -213,6 +226,14 @@
                         </template>
                         <p class="text-[#C9CDC8]" x-show="! plan()">{{ __('marketing.setup.result.no_plan') }}</p>
 
+                        <div class="flex flex-col gap-1 border-t border-white/15 pt-4 text-[15px]" x-show="devicesTotal() > 0">
+                            <p class="flex justify-between gap-4">
+                                <span>{{ __('marketing.setup.result.devices_total') }}</span>
+                                <span class="tabular-nums" x-text="fmt(devicesTotal())"></span>
+                            </p>
+                            <p class="text-sm text-[#9AA09C]">{{ __('marketing.setup.result.devices_note') }}</p>
+                        </div>
+
                         @if ($onsite)
                             <div class="flex flex-col gap-1 border-t border-white/15 pt-4 text-[15px]" x-show="onsiteFee() !== null">
                                 <p class="flex justify-between gap-4">
@@ -224,7 +245,7 @@
                         @endif
 
                         <div class="flex flex-col gap-2.5">
-                            <a href="{{ route('register') }}" x-show="plan()" x-bind:href="registerUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40">{{ __('marketing.setup.result.cta_start') }}</a>
+                            <a href="{{ route('register') }}" x-show="plan()" x-bind:href="registerUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40" x-text="bought().length ? @js(__('marketing.setup.result.cta_start_devices')) : @js(__('marketing.setup.result.cta_start'))">{{ __('marketing.setup.result.cta_start') }}</a>
                             <a href="{{ MarketingUrl::to('contact') }}?subject=devices" x-bind:href="quoteUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input border border-white/20 px-4 font-semibold text-paper no-underline hover:border-saffron-500 hover:text-saffron-500">{{ __('marketing.setup.result.cta_quote') }}</a>
                             @if ($shopOpen)
                                 <a href="{{ MarketingUrl::to('stands') }}" class="text-center text-sm font-semibold text-[#C9CDC8] hover:text-saffron-500">{{ __('marketing.setup.result.cta_stands') }}</a>

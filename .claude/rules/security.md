@@ -88,6 +88,8 @@
 - The registration form's `stands[...]` is visitor input: unknown products and invalid quantities are ignored, and the cart belongs to the tenant of the new user's own membership.
 - The registration form's `restaurant_app[...]` and the `?app=1&branches=…` URL hint are visitor input: quantities only (never amounts), invalid URL values are ignored, form values are validated (0–50), branches are capped at the plan's `max_locations` and the choice is dropped while the add-on isn't public.
 - Product images are stored only through `PlatformMedia` (`platform/shop/`); tracking links must be `https://`.
+- The setup wizard's `?cart[public_id]=quantity` registration hint is visitor input (`ShopCatalog::selectionFromQuery()`): only products on sale, whole positive quantities capped at what one order may contain; the form then submits `stands[...]`, validated again by `ShopCart`.
+- On-site installation is priced only on the server (`ShopCart::quote()` from the submitted delivery province and `shop_settings`); the checkout submits a flag, never an amount, and the option is refused without a device in the cart.
 
 ## Menitra Desktop API (docs/architecture/desktop-api.md)
 - `/api/desktop/v1/*` is central-domain only, without the `web` group (no session, cookies, CSRF), JSON only and `no-store`. Never add session middleware there.

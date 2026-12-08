@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\SetupDeviceRole;
+use App\Enums\ShopProductKind;
+use App\Enums\ShopStockStatus;
 use App\Models\Concerns\HasTranslations;
 use App\Models\Translations\ShopProductTranslation;
 use App\Services\Media\PlatformMedia;
@@ -18,7 +21,8 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Physical product sold to businesses (platform data), managed in /admin.
+ * Physical product sold to businesses (platform data), managed in /admin:
+ * a QR stand or a device (docs/architecture/setup-wizard.md § S2).
  * Never deleted: order lines reference it; deactivate instead.
  */
 class ShopProduct extends Model
@@ -34,6 +38,16 @@ class ShopProduct extends Model
         'max_per_order',
         'is_active',
         'sort_order',
+        'kind',
+        'setup_role',
+        'stock_status',
+        'supply_days',
+    ];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'kind' => 'qr_stand',
+        'stock_status' => 'in_stock',
     ];
 
     protected function casts(): array
@@ -45,12 +59,23 @@ class ShopProduct extends Model
             'max_per_order' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'kind' => ShopProductKind::class,
+            'setup_role' => SetupDeviceRole::class,
+            'stock_status' => ShopStockStatus::class,
+            'supply_days' => 'integer',
         ];
     }
 
     protected static function booted(): void
     {
         static::saving(function (self $product): void {
+            // Devices are never printed with a code and only devices fill a wizard slot (also a CHECK).
+            if ($product->isDevice()) {
+                $product->is_personalized = false;
+            } else {
+                $product->setup_role = null;
+            }
+
             if ($product->isDirty('image_path') && $product->image_path !== null && ! PlatformMedia::owns($product->image_path)) {
                 throw new InvalidArgumentException('image_path must point to the shop media directory.');
             }
@@ -172,14 +197,46 @@ class ShopProduct extends Model
         return $text === '' ? null : Str::limit($text, $limit);
     }
 
+    public function isDevice(): bool
+    {
+        return $this->kind === ShopProductKind::Device;
+    }
+
+    /**
+     * Whether paying for it takes stock: only counted products in stock.
+     */
+    public function tracksStock(): bool
+    {
+        return $this->stock_status === ShopStockStatus::InStock && $this->stock_quantity !== null;
+    }
+
     /**
      * The most of this product one order may contain now (0 = sold out).
+     * On-order products can always be supplied; their stock count is ignored.
      */
     public function availableQuantity(): int
     {
-        return $this->stock_quantity === null
-            ? $this->max_per_order
-            : max(0, min($this->max_per_order, $this->stock_quantity));
+        return match ($this->stock_status) {
+            ShopStockStatus::OutOfStock => 0,
+            ShopStockStatus::OnOrder => $this->max_per_order,
+            default => $this->stock_quantity === null
+                ? $this->max_per_order
+                : max(0, min($this->max_per_order, $this->stock_quantity)),
+        };
+    }
+
+    /**
+     * "Supplied on order · 5 business days", "Sold out", or null in stock.
+     */
+    public function availabilityText(): ?string
+    {
+        return match (true) {
+            $this->availableQuantity() === 0 => __('shop.sold_out'),
+            $this->stock_status === ShopStockStatus::OnOrder => $this->supply_days === null
+                ? __('shop.on_order')
+                : __('shop.on_order_days', ['days' => $this->supply_days]),
+            default => null,
+        };
     }
 
     protected function translationModel(): string

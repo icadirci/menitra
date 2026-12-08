@@ -15,8 +15,8 @@
 | Phase | Content | State |
 |---|---|---|
 | **S1** | Public wizard page `/kurulum` ↔ `/en/setup`, compatibility requirements, on-site installation settings in `/admin`, "get a quote" prefilled into the contact form | built 2026-12-08 |
-| **S2** | Devices as shop products (`kind`, `setup_role`, stock state, per-product shipping), bought from the wizard and from `/app`; on-site installation as a shop line (province from the delivery address) | planned |
-| **S3** | `/register?setup=…` carries plan, add-on and device cart in one step; bundles (till set, kitchen set); devices shipped already paired | planned |
+| **S2** | Devices as shop products (`kind`, `setup_role`, stock state), recommended with prices by the wizard, carried to registration (`?cart[…]`) and bought in `/app`; on-site installation as an order line priced from the delivery province | built 2026-12-08 |
+| **S3** | Bundles (till set, kitchen set), per-product shipping, devices shipped already paired | planned |
 
 ## S1: the page
 
@@ -34,6 +34,22 @@ Blade + Alpine only (`marketing/setup.blade.php`, logic in `resources/js/lib/set
 
 **Requirements shown** (must match what the apps really support): till and kitchen display — Windows 10/11 computer or touch POS terminal, the kitchen display in the till app's kitchen mode on its own computer; printers — 80 mm thermal printers installed in Windows (USB or network); waiter — the staff's own iOS or Android phones; internet — the apps keep working offline and sync later.
 
+## S2: devices in the shop
+
+**Products** (`shop_products`, `/admin`, super admins):
+
+| Column | Meaning |
+|---|---|
+| `kind` | `ShopProductKind`: `qr_stand` (default, existing products) or `device`. Devices are never personalised (`is_personalized` forced false, CHECK) |
+| `setup_role` | `SetupDeviceRole` (`pos_pc`, `receipt_printer`, `kitchen_display`, `kitchen_printer`, `waiter_phone`), devices only (CHECK). The wizard recommends the first device on sale per role (sort order) that can be ordered (`ShopCatalog::recommended()`); without a role a device is sold only in the shop |
+| `stock_status` | `ShopStockStatus`: `in_stock` (stock taken on payment when `stock_quantity` is set), `on_order` (no stock held, always orderable up to `max_per_order`, "supplied on order · N business days" from `supply_days`; the stock count is ignored and never taken), `out_of_stock` (not orderable) |
+
+**Where they appear:** `/app` shop grouped by kind (devices first) with the availability text; the marketing stands page and the registration stand list show QR stands only (`ShopCatalog::stands()`).
+
+**Wizard → registration:** the result shows the recommended product, unit price and line total for every needed role the business doesn't own, each with a "buy from us" switch (default on), plus the one-off devices total. "Start free" adds `cart[public_id]=quantity` to the registration link. `ShopCatalog::selectionFromQuery()` keeps only products on sale with whole quantities, capped at what one order may contain; the registration form lists the picked devices (and prefills the stand quantity) as `stands[public_id]` inputs, which `ShopCart::seed()` already handles for any product (devices without a code, stands with the first QR code). Payment, delivery address and installation stay in `/app` after email verification.
+
+**On-site installation:** offered at checkout (`ShopCheckout`, "I want on-site installation") when the cart holds a device and installation is switched on. `ShopCart::quote($province)` adds `ShopSetting::onsiteSetupFee()` for the delivery province; the summary and the total update live and `ShopCheckoutService::start(installation: true)` prices it again from the submitted address (refused with `shop_installation_unavailable` otherwise). Stored as `shop_orders.installation_amount` + `installation_province` (total CHECK includes it; the province is kept even when the fee is 0), sent to iyzico as a non-physical basket line, and shown in the order details, the receipt, the customer mail and `/admin` (badge, so fulfilment schedules the visit). The free-shipping threshold looks at the products only.
+
 ## Settings
 
 `shop_settings` (single row, super admins, `ManageShopSettings`):
@@ -47,4 +63,4 @@ Blade + Alpine only (`marketing/setup.blade.php`, logic in `resources/js/lib/set
 
 `ShopSetting::onsiteSetupFee(string $province): ?Money` gives the fee, null when switched off or the province is unknown.
 
-Tests: `tests/Feature/Marketing/SetupPageTest.php`.
+Tests: `tests/Feature/Marketing/SetupPageTest.php`, `tests/Feature/Shop/DeviceShopTest.php`.

@@ -8,11 +8,23 @@ declare(strict_types=1);
 
 return [
 
-    'title' => 'QR stand mağazası',
-    'subheading' => 'Masalarınıza koyacağınız hazır QR standlarını sipariş edin; QR kodunuz basılmış olarak adresinize gönderelim.',
+    'title' => 'Mağaza',
+    'subheading' => 'QR kodunuz basılı standlar ve uygulamalarımızla denenmiş cihazlar; adresinize gönderelim.',
     'empty' => 'Mağazada şu anda satışta ürün yok.',
     'added' => 'Sepete eklendi',
     'sold_out' => 'Tükendi',
+    'on_order' => 'Siparişe göre tedarik',
+    'on_order_days' => 'Siparişe göre tedarik · :days iş günü',
+    'apps_installed' => 'Uygulamalar yüklü ve denenmiş olarak gelir',
+    'kinds' => [
+        'qr_stand' => 'QR standlar',
+        'device' => 'Cihazlar',
+    ],
+    'stock_statuses' => [
+        'in_stock' => 'Stokta',
+        'on_order' => 'Siparişe göre tedarik',
+        'out_of_stock' => 'Tükendi',
+    ],
     'free' => 'Ücretsiz',
     'per_unit' => '/ adet',
     'gallery' => 'Ürün görselleri',
@@ -26,7 +38,7 @@ return [
     'order_number' => 'Sipariş no',
     'tracking' => 'Kargo',
     'track' => 'Kargoyu takip et',
-    'payment_label' => 'QR stand siparişi',
+    'payment_label' => 'Mağaza siparişi',
     'delivery_days' => 'Tahmini teslimat: :min–:max iş günü.',
     'delivery_days_exact' => 'Tahmini teslimat: :days iş günü.',
     'free_shipping_from' => ':amount ve üzeri siparişlerde kargo ücretsiz.',
@@ -88,6 +100,10 @@ return [
         'shipping' => 'Kargo',
         'total' => 'Toplam',
         'terms' => 'Siparişimi, seçtiğim QR kodları ve teslimat adresini kontrol ettiğimi ve',
+        'installation' => 'Yerinde kurulum (:province)',
+        'installation_option' => 'Yerinde kurulum istiyorum',
+        'installation_help' => 'Ekibimiz cihazları işletmenizde kurar ve ekibinize gösterir. :home içinde :home_amount, diğer illerde :amount. Ücret teslimat iline göre hesaplanır.',
+        'installation_free' => 'ücretsiz',
     ],
     'orders' => [
         'title' => 'Siparişlerim',
@@ -115,6 +131,8 @@ return [
     'register' => [
         'title' => 'Masalarınız için QR stand ister misiniz?',
         'help' => 'İsteğe bağlı. Adedi seçin; teslimat adresi ve ödeme, e-postanızı doğruladıktan sonra panelde alınır.',
+        'devices_title' => 'Kurulum sihirbazında seçtiğin cihazlar',
+        'devices_help' => 'Adetleri değiştirebilir ya da 0 yapabilirsin. Teslimat adresi, yerinde kurulum ve ödeme e-postanı doğruladıktan sonra panelde alınır.',
     ],
     'marketing' => [
         'nav' => 'QR standlar',
@@ -141,7 +159,7 @@ return [
             'intro' => ':business için verdiğiniz sipariş iptal edildi. Ödemeniz, ödeme yaptığınız karta iade edilecektir.',
         ],
         'admin' => [
-            'subject' => 'Yeni stand siparişi – :number',
+            'subject' => 'Yeni mağaza siparişi – :number',
             'intro' => ':business yeni bir sipariş verdi.',
         ],
     ],
@@ -183,11 +201,18 @@ return [
             'stock' => 'Stok',
             'stock_help' => 'Boş = stok takip edilmez. Ödenen her sipariş stoktan düşer.',
             'personalized' => 'QR kod basılı',
-            'personalized_help' => 'Açıkken müşteri hangi QR kodların basılacağını seçer.',
+            'personalized_help' => 'Açıkken müşteri hangi QR kodların basılacağını seçer. Cihazlarda kullanılmaz.',
+            'kind' => 'Ürün türü',
+            'setup_role' => 'Kurulum sihirbazındaki yeri',
+            'setup_role_help' => 'Sihirbaz bu rol için sıralamada ilk gelen, satışta olan cihazı önerir. Boş bırakılırsa cihaz yalnızca mağazada görünür.',
+            'stock_status' => 'Stok durumu',
+            'stock_status_help' => 'Siparişe göre tedarik: stok tutulmaz, ürün her zaman sipariş edilebilir ve tedarik süresi gösterilir.',
+            'supply_days' => 'Tedarik süresi (iş günü)',
             'active' => 'Satışta',
             'active_help' => 'Ürünler silinmez; satıştan kaldırmak için kapatın.',
         ],
         'orders' => [
+            'installation' => 'Yerinde kurulum',
             'singular' => 'Sipariş',
             'plural' => 'Siparişler',
             'carrier' => 'Kargo firması',

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Marketing;
 
+use App\Enums\SetupDeviceRole;
 use App\Http\Controllers\Controller;
+use App\Models\ShopProduct;
 use App\Services\Marketing\MarketingContent;
 use App\Services\Marketing\PricingPlan;
 use App\Services\Shop\ShopCatalog;
@@ -45,6 +47,8 @@ class SetupController extends Controller
                 'locale' => str_replace('_', '-', app()->getLocale()),
                 'onsite' => $onsite,
                 'provinces' => TurkishProvinces::ALL,
+                // What we can supply per wizard role (first device on sale per role, first QR stand).
+                'products' => $this->products($shop),
                 'urls' => [
                     'register' => route('register'),
                     'contact' => MarketingUrl::to('contact'),
@@ -55,5 +59,42 @@ class SetupController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * @return array<string, array{id: string, name: string, price: int, max: int, image: ?string, availability: ?string}>
+     */
+    private function products(ShopCatalog $shop): array
+    {
+        $products = [];
+
+        foreach (SetupDeviceRole::cases() as $role) {
+            if ($product = $shop->recommended($role)) {
+                $products[$role->value] = $this->product($product);
+            }
+        }
+
+        $stand = $shop->stands()->first(fn (ShopProduct $product): bool => $product->availableQuantity() > 0);
+
+        if ($stand !== null) {
+            $products['qr_stand'] = $this->product($stand);
+        }
+
+        return $products;
+    }
+
+    /**
+     * @return array{id: string, name: string, price: int, max: int, image: ?string, availability: ?string}
+     */
+    private function product(ShopProduct $product): array
+    {
+        return [
+            'id' => $product->public_id,
+            'name' => (string) $product->translate()?->name,
+            'price' => $product->price_amount,
+            'max' => $product->availableQuantity(),
+            'image' => $product->imageUrl(),
+            'availability' => $product->availabilityText(),
+        ];
     }
 }

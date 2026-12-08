@@ -33,6 +33,7 @@ class ShopOrder extends Model
             'status' => ShopOrderStatus::class,
             'subtotal_amount' => 'integer',
             'shipping_amount' => 'integer',
+            'installation_amount' => 'integer',
             'total_amount' => 'integer',
             'delivery_address' => 'encrypted:array',
             'paid_at' => 'immutable_datetime',
@@ -69,6 +70,11 @@ class ShopOrder extends Model
     public function shipping(): Money
     {
         return Money::fromMinor($this->shipping_amount, $this->currency);
+    }
+
+    public function installation(): Money
+    {
+        return Money::fromMinor((int) $this->installation_amount, $this->currency);
     }
 
     public function total(): Money

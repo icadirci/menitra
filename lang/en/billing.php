@@ -16,7 +16,7 @@ return [
         'renewal' => 'Renewal',
         'resubscription' => 'Resubscription',
         'upgrade' => 'Plan upgrade',
-        'shop_order' => 'QR stand order',
+        'shop_order' => 'Shop order',
     ],
 
     'profile_types' => [
@@ -35,6 +35,7 @@ return [
         'shop_cart_empty' => 'There is nothing in your cart that can be bought.',
         'shop_stock' => 'At most :max of :product can be ordered.',
         'shop_price_changed' => 'Prices in your cart have changed. Check the new total and try again.',
+        'shop_installation_unavailable' => "On-site installation can't be added to this order. The cart needs a device and a delivery province.",
         'not_allowed' => 'A payment is not possible right now.',
         'prepaid_limit' => 'Your subscription is already prepaid for the longest time allowed. You can extend it again from :date.',
         'periods_not_allowed' => 'You can pay for at most :max years in this payment.',
@@ -333,7 +334,7 @@ return [
             'plural' => 'Bank transfers',
             'purpose' => 'For',
             'notified_at' => 'Reported',
-            'shop_order' => 'Stand order :number',
+            'shop_order' => 'Shop order :number',
             'upgrade' => 'Upgrade to :plan',
             'approve' => 'Approve',
             'approve_heading' => 'Approve :reference',

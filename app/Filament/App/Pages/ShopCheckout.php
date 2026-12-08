@@ -19,6 +19,7 @@ use App\Services\Shop\ShopCatalog;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopQuote;
 use App\Support\MarketingUrl;
+use App\Support\Money;
 use App\Support\TurkishProvinces;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -94,7 +95,7 @@ class ShopCheckout extends Page
 
     public function mount(): void
     {
-        $this->form->fill([...app(DeliveryAddress::class)->prefill(), 'note' => null, 'method' => ($this->methods()[0] ?? PaymentMethod::Card)->value, 'terms' => false]);
+        $this->form->fill([...app(DeliveryAddress::class)->prefill(), 'note' => null, 'installation' => false, 'method' => ($this->methods()[0] ?? PaymentMethod::Card)->value, 'terms' => false]);
         $this->shownTotal = $this->quote()->total->minor;
     }
 
@@ -157,7 +158,7 @@ class ShopCheckout extends Page
         abort_unless(static::canAccess(), 403);
 
         app(ShopCart::class)->remove(PanelContext::tenant(), PanelContext::user(), $id);
-        $this->shownTotal = $this->quote()->total->minor;
+        $this->refreshTotal();
     }
 
     /**
@@ -179,9 +180,10 @@ class ShopCheckout extends Page
                 (string) request()->ip(),
                 app()->getLocale(),
                 PaymentMethod::tryFrom((string) ($data['method'] ?? '')) ?? ($this->methods()[0] ?? PaymentMethod::Card),
+                (bool) ($data['installation'] ?? false),
             ));
         } catch (CheckoutNotAllowedException $exception) {
-            $this->shownTotal = $this->quote()->total->minor;
+            $this->refreshTotal();
             Notification::make()->danger()->title($exception->getMessage())->send();
 
             return;
@@ -213,10 +215,19 @@ class ShopCheckout extends Page
                     ->label(__('shop.address.city'))
                     ->options(array_combine(TurkishProvinces::ALL, TurkishProvinces::ALL))
                     ->searchable()
-                    ->required(),
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(fn () => $this->refreshTotal()),
                 TextInput::make('district')->label(__('shop.address.district'))->required()->maxLength(80),
                 TextInput::make('postal_code')->label(__('shop.address.postal_code'))->inputMode('numeric')->maxLength(5),
                 Textarea::make('note')->label(__('shop.checkout.note'))->rows(2)->maxLength(500)->columnSpanFull(),
+                Checkbox::make('installation')
+                    ->label(__('shop.checkout.installation_option'))
+                    ->helperText(fn (): string => $this->installationHelp())
+                    ->visible(fn (): bool => app(ShopCart::class)->offersInstallation())
+                    ->live()
+                    ->afterStateUpdated(fn () => $this->refreshTotal())
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -255,6 +266,11 @@ class ShopCheckout extends Page
                     ->label(__('shop.checkout.shipping'))
                     ->inlineLabel()
                     ->state(fn (): string => $this->quote()->shipping->isZero() ? __('shop.free') : $this->quote()->shipping->format()),
+                TextEntry::make('summary_installation')
+                    ->label(fn (): string => __('shop.checkout.installation', ['province' => $this->quote()->installationProvince]))
+                    ->inlineLabel()
+                    ->state(fn (): string => $this->quote()->installation?->isZero() ? __('shop.free') : (string) $this->quote()->installation?->format())
+                    ->visible(fn (): bool => $this->quote()->hasInstallation()),
                 TextEntry::make('summary_total')
                     ->label(__('shop.checkout.total'))
                     ->inlineLabel()
@@ -306,9 +322,32 @@ class ShopCheckout extends Page
         return $this->openTransfer;
     }
 
+    /**
+     * The cart priced with the installation choice and delivery province on
+     * the form (the service prices it again from the submitted address).
+     */
     private function quote(): ShopQuote
     {
-        return app(ShopCart::class)->quote();
+        $province = ($this->data['installation'] ?? false) && is_string($this->data['city'] ?? null) ? $this->data['city'] : null;
+
+        return app(ShopCart::class)->quote($province);
+    }
+
+    private function refreshTotal(): void
+    {
+        $this->shownTotal = $this->quote()->total->minor;
+    }
+
+    private function installationHelp(): string
+    {
+        $settings = app(ShopCatalog::class)->settings();
+        $format = fn (int $minor): string => $minor === 0 ? __('shop.checkout.installation_free') : Money::fromMinor($minor)->format(omitZeroFraction: true);
+
+        return __('shop.checkout.installation_help', [
+            'home' => $settings->onsite_setup_home_province,
+            'home_amount' => $format($settings->onsite_setup_home_amount),
+            'amount' => $format($settings->onsite_setup_amount),
+        ]);
     }
 
     private function profile(): ?TenantBillingProfile

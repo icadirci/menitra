@@ -60,13 +60,40 @@ class ShopCart
         return (int) $this->items()->sum('quantity');
     }
 
-    public function quote(): ShopQuote
+    /**
+     * Prices the cart. With $installationProvince (the delivery province) the
+     * on-site installation fee is added, when the cart holds a device and
+     * installation is offered (setup wizard settings).
+     */
+    public function quote(?string $installationProvince = null): ShopQuote
     {
         $items = $this->items();
         $subtotal = (int) $items->sum(fn (ShopCartItem $item): int => $item->total()->minor);
         $shipping = $items->isEmpty() ? 0 : $this->catalog->settings()->shippingFor($subtotal);
+        $installation = $installationProvince !== null && $this->offersInstallation($items)
+            ? $this->catalog->settings()->onsiteSetupFee($installationProvince)
+            : null;
+        $total = $subtotal + $shipping + ($installation?->minor ?? 0);
 
-        return new ShopQuote($items, Money::fromMinor($subtotal), Money::fromMinor($shipping), Money::fromMinor($subtotal + $shipping));
+        return new ShopQuote(
+            $items,
+            Money::fromMinor($subtotal),
+            Money::fromMinor($shipping),
+            Money::fromMinor($total),
+            $installation,
+            $installation !== null ? $installationProvince : null,
+        );
+    }
+
+    /**
+     * On-site installation can be added to an order with at least one device.
+     *
+     * @param  Collection<int, ShopCartItem>|null  $items
+     */
+    public function offersInstallation(?Collection $items = null): bool
+    {
+        return $this->catalog->settings()->onsite_setup_enabled
+            && ($items ?? $this->items())->contains(fn (ShopCartItem $item): bool => $item->product->isDevice());
     }
 
     /**

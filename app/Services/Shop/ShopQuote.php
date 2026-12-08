@@ -18,7 +18,17 @@ final readonly class ShopQuote
         public Money $subtotal,
         public Money $shipping,
         public Money $total,
+        public ?Money $installation = null,
+        public ?string $installationProvince = null,
     ) {}
+
+    /**
+     * Whether on-site installation was asked for and can be bought here.
+     */
+    public function hasInstallation(): bool
+    {
+        return $this->installation !== null;
+    }
 
     public function isEmpty(): bool
     {
