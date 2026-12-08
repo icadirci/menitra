@@ -39,6 +39,38 @@ class Shop extends Page
 
     protected string $view = 'filament.app.pages.shop';
 
+    /**
+     * Products picked in the setup wizard (?cart[public_id]=quantity): shown
+     * for confirmation and added only through addWizardCart() (no GET writes).
+     *
+     * @var array<string, int>
+     */
+    public array $wizardCart = [];
+
+    public function mount(): void
+    {
+        $this->wizardCart = app(ShopCatalog::class)->selectionFromQuery(request()->query('cart'));
+    }
+
+    public function addWizardCart(): void
+    {
+        abort_unless(static::canAccess(), 403);
+
+        // Livewire state is client-controlled: validated again like the URL, then by ShopCart.
+        $selection = app(ShopCatalog::class)->selectionFromQuery($this->wizardCart);
+        $this->wizardCart = [];
+
+        ServiceCall::run(fn () => app(ShopCart::class)->seed(PanelContext::tenant(), PanelContext::user(), $selection), statePath: null);
+
+        Notification::make()->success()->title(__('shop.added'))->send();
+        $this->redirect(ShopCheckout::getUrl());
+    }
+
+    public function dismissWizardCart(): void
+    {
+        $this->wizardCart = [];
+    }
+
     public static function canAccess(): bool
     {
         return PanelContext::membership() !== null
@@ -176,6 +208,9 @@ class Shop extends Page
         $settings = $catalog->settings();
 
         return [
+            'wizardItems' => collect(app(ShopCatalog::class)->selectionFromQuery($this->wizardCart))
+                ->map(fn (int $quantity, string $id): array => ['product' => $catalog->find($id), 'quantity' => $quantity])
+                ->values(),
             'products' => $catalog->products(),
             'groups' => array_values(array_filter([
                 ['key' => 'devices', 'label' => ShopProductKind::Device->label(), 'products' => $catalog->devices()],

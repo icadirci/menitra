@@ -684,6 +684,10 @@ return [
             'cta_start' => 'Start free with this package',
             'cta_quote' => 'Get a device and installation quote',
             'cta_stands' => 'Browse QR stands',
+            'cta_shop' => 'Add the devices to my shop cart',
+            'signed_in' => 'You are signed in to an account. Sign out first to open a new business account; you can still ask for a device and installation quote below.',
+            'details' => ':name details',
+            'details_note' => 'Prices include VAT. Shipping and on-site installation are calculated in the cart.',
         ],
         'devices' => [
             'pos_pc' => ['title' => 'Till computer', 'need' => 'A computer or touch POS terminal running Windows 10 or 11. A touch screen is recommended, not required.'],

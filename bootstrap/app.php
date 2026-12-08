@@ -34,9 +34,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Guests hitting `auth` routes go to the named `login` route (→ /app/login);
-        // signed-in users hitting `guest` routes (register, password reset) go to /app.
+        // signed-in users hitting `guest` routes (register, password reset) go to /app,
+        // platform users without a business to /admin (where /app would be a 403).
         $middleware->redirectGuestsTo(fn () => route('login'));
-        $middleware->redirectUsersTo('/app');
+        $middleware->redirectUsersTo(fn (Request $request): string => $request->user()?->hasPlatformRole() === true
+            && ! $request->user()->memberships()->active()->exists() ? '/admin' : '/app');
 
         // Reverse proxy (TLS on the host's nginx): the trusted addresses come
         // from config/trustedproxy.php (TRUSTED_PROXIES). Only client IP,

@@ -14,6 +14,8 @@
         .mn-shop__open:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; border-radius: .25rem; }
         .mn-shop__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
         .mn-shop__price { margin-top: auto; padding-top: .5rem; font-size: 1.25rem; font-weight: 700; color: var(--gray-950); }
+        .mn-shop__wizard { display: grid; gap: .5rem; }
+        .mn-shop__wizard li { display: flex; justify-content: space-between; gap: 1rem; }
         .mn-shop__group { display: flex; flex-direction: column; gap: 1rem; }
         .mn-shop__group + .mn-shop__group { margin-top: 1.5rem; }
         .mn-shop__heading { font-size: 1.125rem; font-weight: 700; color: var(--gray-950); }
@@ -25,6 +27,24 @@
         .dark .mn-shop__name, .dark .mn-shop__price { color: #fff; }
         .dark .mn-shop__muted { color: var(--gray-400); }
     </style>
+
+    @if ($wizardItems->isNotEmpty())
+        {{-- From the setup wizard (/kurulum): confirmed here, added by addWizardCart(). --}}
+        <x-filament::section :heading="__('shop.wizard.heading')" :description="__('shop.wizard.help')" icon="heroicon-o-sparkles">
+            <ul class="mn-shop__wizard">
+                @foreach ($wizardItems as $item)
+                    <li wire:key="wizard-{{ $item['product']->public_id }}">
+                        <span>{{ $item['quantity'] }} × {{ $item['product']->translate()?->name }}</span>
+                        <span class="mn-shop__muted">{{ \App\Support\Money::fromMinor($item['product']->price_amount * $item['quantity'], $item['product']->currency)->format(omitZeroFraction: true) }}</span>
+                    </li>
+                @endforeach
+            </ul>
+            <div class="mn-shop__actions" style="margin-top: 1rem; justify-content: flex-start;">
+                <x-filament::button wire:click="addWizardCart" icon="heroicon-o-shopping-cart">{{ __('shop.wizard.add') }}</x-filament::button>
+                <x-filament::button wire:click="dismissWizardCart" color="gray">{{ __('shop.wizard.dismiss') }}</x-filament::button>
+            </div>
+        </x-filament::section>
+    @endif
 
     @if ($products->isEmpty())
         <p class="mn-shop__muted">{{ __('shop.empty') }}</p>

@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Marketing;
 
 use App\Enums\SetupDeviceRole;
+use App\Enums\TenantRole;
+use App\Filament\App\Pages\Shop;
 use App\Http\Controllers\Controller;
 use App\Models\ShopProduct;
+use App\Models\TenantMembership;
+use App\Models\User;
 use App\Services\Marketing\MarketingContent;
 use App\Services\Marketing\PricingPlan;
 use App\Services\Shop\ShopCatalog;
 use App\Support\MarketingUrl;
 use App\Support\TurkishProvinces;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 /**
  * Setup wizard ("Kafeni dijitale taşı", docs/architecture/setup-wizard.md):
@@ -22,8 +27,11 @@ use Illuminate\Contracts\View\View;
  */
 class SetupController extends Controller
 {
-    public function __invoke(MarketingContent $content, ShopCatalog $shop): View
+    public function __invoke(Request $request, MarketingContent $content, ShopCatalog $shop): View
     {
+        $user = $request->user();
+        $shopUrl = $user instanceof User && $shop->isOpen() ? $this->ownerShopUrl($user) : null;
+        $recommended = $this->recommendedProducts($shop);
         $plans = $content->plans();
         $app = $content->restaurantApp();
         $settings = $shop->settings();
@@ -37,6 +45,10 @@ class SetupController extends Controller
             'restaurantApp' => $app,
             'onsite' => $onsite,
             'shopOpen' => $shop->isOpen(),
+            // Signed-in visitors can't register again: owners go to their shop, others are told so.
+            'account' => $user === null ? null : ($shopUrl !== null ? 'owner' : 'other'),
+            // One details dialog per product the wizard can recommend (server-rendered).
+            'detailProducts' => collect($recommended)->merge($shop->bundles())->unique('id')->values(),
             'wizard' => $plans->isEmpty() ? null : [
                 'plans' => $plans->map(fn (PricingPlan $plan): array => $plan->toCalculator())->values()->all(),
                 'app' => $app ? [
@@ -48,7 +60,7 @@ class SetupController extends Controller
                 'onsite' => $onsite,
                 'provinces' => TurkishProvinces::ALL,
                 // What we can supply per wizard role (first device on sale per role, first QR stand).
-                'products' => $this->products($shop),
+                'products' => array_map($this->product(...), $recommended),
                 // Sets the wizard prefers when every role they cover is needed (display order).
                 'bundles' => $shop->bundles()->map(fn (ShopProduct $bundle): array => [
                     ...$this->product($bundle),
@@ -58,6 +70,7 @@ class SetupController extends Controller
                 'urls' => [
                     'register' => route('register'),
                     'contact' => MarketingUrl::to('contact'),
+                    'shop' => $shopUrl,
                 ],
                 'text' => [
                     ...__('marketing.setup.js'),
@@ -68,25 +81,39 @@ class SetupController extends Controller
     }
 
     /**
-     * @return array<string, array{id: string, name: string, price: int, max: int, image: ?string, availability: ?string}>
+     * What we can supply per wizard role: the first device on sale per role, the first QR stand.
+     *
+     * @return array<string, ShopProduct>
      */
-    private function products(ShopCatalog $shop): array
+    private function recommendedProducts(ShopCatalog $shop): array
     {
         $products = [];
 
         foreach (SetupDeviceRole::cases() as $role) {
             if ($product = $shop->recommended($role)) {
-                $products[$role->value] = $this->product($product);
+                $products[$role->value] = $product;
             }
         }
 
         $stand = $shop->stands()->first(fn (ShopProduct $product): bool => $product->availableQuantity() > 0);
 
         if ($stand !== null) {
-            $products['qr_stand'] = $this->product($stand);
+            $products['qr_stand'] = $stand;
         }
 
         return $products;
+    }
+
+    /**
+     * The shop of the first active business the user owns, or null (staff,
+     * platform users). Shop::canAccess() checks the owner again there.
+     */
+    private function ownerShopUrl(User $user): ?string
+    {
+        $membership = $user->memberships()->active()->where('role', TenantRole::Owner)->with('tenant')->orderBy('id')->get()
+            ->first(fn (TenantMembership $membership): bool => $membership->tenant?->isActive() === true);
+
+        return $membership === null ? null : Shop::getUrl(panel: 'app', tenant: $membership->tenant);
     }
 
     /**

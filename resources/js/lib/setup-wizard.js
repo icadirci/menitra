@@ -149,7 +149,11 @@ export function setupWizard(config) {
             return lines;
         },
         coveredBy(key) {
-            return this.purchases().filter((line) => line.roles.includes(key)).map((line) => line.product.name);
+            return this.purchases().filter((line) => line.roles.includes(key)).map((line) => line.product);
+        },
+        // Product details are server-rendered <dialog>s (marketing/setup.blade.php).
+        details(id) {
+            document.getElementById('setup-product-' + id)?.showModal();
         },
         bought() {
             return this.purchases();
@@ -186,14 +190,24 @@ export function setupWizard(config) {
                 params.set('waiter', this.extraWaiters());
                 params.set('kitchen', 0);
             }
-            // Quantities only; registration validates them and the shop prices them again.
+            this.cartParams(params);
+            const query = params.toString();
+
+            return this.config.urls.register + (query ? '?' + query : '');
+        },
+        // Signed-in owners add the devices to their own shop cart (confirmed there) instead of registering.
+        shopUrl() {
+            const query = this.cartParams(new URLSearchParams()).toString();
+
+            return this.config.urls.shop + (query ? '?' + query : '');
+        },
+        cartParams(params) {
+            // Quantities only; registration and the shop validate them and price them again.
             const cart = {};
             this.purchases().forEach((line) => { cart[line.product.id] = (cart[line.product.id] ?? 0) + line.qty; });
             Object.entries(cart).forEach(([id, qty]) => params.set(`cart[${id}]`, qty));
 
-            const query = params.toString();
-
-            return this.config.urls.register + (query ? '?' + query : '');
+            return params;
         },
         quoteUrl() {
             const params = new URLSearchParams({ subject: 'devices', message: this.quote().slice(0, QUOTE_MAX) });

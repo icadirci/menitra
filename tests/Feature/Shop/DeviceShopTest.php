@@ -451,6 +451,70 @@ class DeviceShopTest extends TestCase
         $service->pairDevice($admin, $order, $branch->getKey(), DesktopDeviceRole::Pos, 'Kasa 1');
     }
 
+    public function test_the_wizard_shows_product_details_and_sends_signed_in_users_to_the_right_place(): void
+    {
+        $this->pricedPlan('pro');
+        $this->till->translations()->where('locale', 'tr')->update(['description' => "**Hızlı** kasa\n\n<script>alert(1)</script>"]);
+        $this->fresh();
+
+        // Details: one server-rendered dialog per recommended product, Markdown rendered, raw HTML stripped.
+        $page = $this->get('/kurulum')->assertOk()
+            ->assertSee('id="setup-product-'.$this->till->public_id.'"', false)
+            ->assertSee('id="setup-product-'.$this->stand->public_id.'"', false)
+            ->assertSee('<strong>Hızlı</strong>', false)
+            ->assertDontSee('<script>alert(1)', false)
+            ->assertSee('x-bind:href="registerUrl()"', false);
+        $this->assertNull($page->viewData('account'));
+        $this->assertNull($page->viewData('wizard')['urls']['shop']);
+
+        // An owner adds the devices to their own shop cart instead of registering again.
+        $this->fresh();
+        $page = $this->actingAs($this->owner)->get('/kurulum')->assertOk()
+            ->assertSee('x-bind:href="shopUrl()"', false)
+            ->assertDontSee('x-bind:href="registerUrl()"', false);
+        $this->assertSame('owner', $page->viewData('account'));
+        $this->assertSame(Shop::getUrl(panel: 'app', tenant: $this->tenant), $page->viewData('wizard')['urls']['shop']);
+
+        // A platform user has no business: no registration link, a note instead, and guest pages lead to /admin.
+        $admin = User::factory()->superAdmin()->create();
+        $this->fresh();
+        $page = $this->actingAs($admin)->get('/kurulum')->assertOk()
+            ->assertSee(__('marketing.setup.result.signed_in'))
+            ->assertDontSee('x-bind:href="registerUrl()"', false)
+            ->assertDontSee('x-bind:href="shopUrl()"', false);
+        $this->assertSame('other', $page->viewData('account'));
+        $this->get('/register')->assertRedirect('/admin');
+        $this->actingAs($this->owner)->get('/register')->assertRedirect('/app');
+    }
+
+    public function test_the_panel_shop_adds_the_wizard_cart_only_after_confirmation(): void
+    {
+        $this->actingAs($this->owner);
+        Filament::setCurrentPanel('app');
+        Filament::setTenant($this->tenant);
+        app(TenantContext::class)->set($this->tenant);
+
+        $page = Livewire::withQueryParams(['cart' => [$this->till->public_id => '2', $this->stand->public_id => '3', 'bogus' => '1']])
+            ->test(Shop::class)
+            ->assertSet('wizardCart', [$this->till->public_id => 2, $this->stand->public_id => 3])
+            ->assertSee(__('shop.wizard.heading'));
+        $this->assertSame(0, ShopCartItem::query()->count(), 'Opening the link adds nothing.');
+
+        // Livewire state is client-controlled: validated again and capped.
+        $page->set('wizardCart', [$this->till->public_id => 999, 'bogus' => 5])
+            ->call('addWizardCart')
+            ->assertRedirect(ShopCheckout::getUrl());
+
+        $lines = ShopCartItem::query()->get();
+        $this->assertSame([[$this->till->getKey(), 10]], $lines->map(fn (ShopCartItem $line): array => [$line->shop_product_id, $line->quantity])->all());
+
+        Livewire::withQueryParams(['cart' => [$this->stand->public_id => '1']])->test(Shop::class)
+            ->call('dismissWizardCart')
+            ->assertSet('wizardCart', [])
+            ->assertDontSee(__('shop.wizard.heading'));
+        $this->assertSame(1, ShopCartItem::query()->count());
+    }
+
     private function pay(): void
     {
         $payment = $this->inTenant($this->tenant, function (): Payment {

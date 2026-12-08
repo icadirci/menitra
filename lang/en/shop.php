@@ -12,6 +12,12 @@ return [
     'subheading' => 'QR stands printed with your code and devices tested with our apps, delivered to your address.',
     'empty' => 'There are no products on sale right now.',
     'added' => 'Added to cart',
+    'wizard' => [
+        'heading' => 'Picked in the setup wizard',
+        'help' => 'Confirm to add these products to your cart; you can change quantities and installation in the cart.',
+        'add' => 'Add to cart',
+        'dismiss' => 'Dismiss',
+    ],
     'sold_out' => 'Sold out',
     'on_order' => 'Supplied on order',
     'on_order_days' => 'Supplied on order · :days business days',

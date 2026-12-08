@@ -684,6 +684,10 @@ return [
             'cta_start' => 'Bu paketle ücretsiz başla',
             'cta_quote' => 'Cihaz ve kurulum teklifi al',
             'cta_stands' => 'QR standlara göz at',
+            'cta_shop' => 'Cihazları mağazamda sepete ekle',
+            'signed_in' => 'Şu an bir hesapla giriş yapmış durumdasın. Yeni bir işletme hesabı açmak için önce çıkış yap; cihaz ve kurulum teklifi için aşağıdaki butonu kullanabilirsin.',
+            'details' => ':name detayları',
+            'details_note' => 'Fiyata KDV dahildir. Kargo ve yerinde kurulum sepette hesaplanır.',
         ],
         'devices' => [
             'pos_pc' => ['title' => 'Kasa bilgisayarı', 'need' => 'Windows 10 veya 11 çalışan bir bilgisayar ya da dokunmatik POS terminali. Dokunmatik ekran önerilir, şart değil.'],

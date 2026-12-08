@@ -60,6 +60,10 @@ Blade + Alpine only (`marketing/setup.blade.php`, logic in `resources/js/lib/set
 
 **Pre-paired devices:** on a `paid` or `preparing` order that contains a device, a super admin creates a pairing code for the business in `/admin` (order → "Pair a device": branch of the order's tenant, role, name). `ShopOrderAdminService::pairDevice()` authorizes `ShopOrderPolicy::manage`, runs in the order's tenant context, finds the branch through the tenant scope and calls `DesktopPairingService::createCode()` without a membership, so the restaurant app add-on rules (`FeatureGate::ensureCanPairDevice()`) apply exactly as in `/app`. The code (10-minute TTL) is shown once in a persistent notification for entering on the device on the bench before shipping; the audit event `shop_order.device_paired` records order, branch and role, never the code.
 
+**Product details:** every product the wizard can recommend (per role, the QR stand and the sets) has a server-rendered `<dialog>` on the page (gallery, price, availability, set contents, `descriptionHtml()`), opened from the role rows and the "what you buy from us" list.
+
+**Signed-in visitors** can't register again (`/register` is guest-only), so the result's main button depends on the account: guests get the registration link; the owner of an active business gets "add the devices to my shop cart" → `/app/{tenant}/shop?cart[…]`, where the shop page lists the picked products and adds them only when the owner confirms (`Shop::addWizardCart()`, Livewire action, validated again by `ShopCatalog::selectionFromQuery()` and `ShopCart`); anyone else (staff, platform users) sees a note to sign out first. Guest-only routes send platform users without a business to `/admin` instead of a 403 in `/app`.
+
 ## Settings
 
 `shop_settings` (single row, super admins, `ManageShopSettings`):

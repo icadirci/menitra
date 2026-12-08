@@ -179,11 +179,16 @@
                                                 <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-forest-700" x-bind:checked="device.want" x-on:change="toggleBuy(device.key)">
                                                 <span class="flex min-w-0 flex-col text-sm">
                                                     <span class="font-semibold">{{ __('marketing.setup.result.buy') }}</span>
-                                                    <span class="text-muted" x-show="device.want && coveredBy(device.key).length" x-text="coveredBy(device.key).join(', ')"></span>
+                                                    <span class="text-muted" x-show="device.want && coveredBy(device.key).length" x-text="coveredBy(device.key).map((p) => p.name).join(', ')"></span>
                                                     <span class="text-muted" x-show="! device.want">{{ __('marketing.setup.result.supply') }}</span>
                                                 </span>
                                             </label>
                                         </template>
+                                        <span class="flex flex-wrap gap-x-3" x-show="! device.owned && device.want && coveredBy(device.key).length">
+                                            <template x-for="product in coveredBy(device.key)" x-bind:key="product.id">
+                                                <button type="button" class="cursor-pointer text-sm font-semibold text-forest-700 hover:underline" x-on:click="details(product.id)" x-text="@js(__('marketing.setup.result.details', ['name' => '__N__'])).replace('__N__', product.name)"></button>
+                                            </template>
+                                        </span>
                                     </div>
                                     <span class="shrink-0 rounded-full bg-paper px-3 py-1 font-display font-bold tabular-nums" x-text="'× ' + device.qty"></span>
                                 </li>
@@ -230,7 +235,7 @@
                                     <li class="flex items-start gap-3">
                                         <img x-show="line.product.image" x-bind:src="line.product.image" alt="" width="40" height="40" loading="lazy" class="size-10 shrink-0 rounded-lg bg-white/10 object-cover">
                                         <span class="flex min-w-0 flex-1 flex-col">
-                                            <span><span class="tabular-nums" x-text="line.qty + ' × '"></span><span x-text="line.product.name"></span></span>
+                                            <span><span class="tabular-nums" x-text="line.qty + ' × '"></span><button type="button" class="cursor-pointer text-start underline decoration-white/30 underline-offset-4 hover:text-saffron-500 hover:decoration-saffron-500" x-on:click="details(line.product.id)" x-bind:aria-label="@js(__('marketing.setup.result.details', ['name' => '__N__'])).replace('__N__', line.product.name)" x-text="line.product.name"></button></span>
                                             <span class="text-[13px] text-[#9AA09C]" x-show="line.product.contents" x-text="line.product.contents"></span>
                                             <span class="text-[13px] text-saffron-500" x-show="line.product.availability" x-text="line.product.availability"></span>
                                         </span>
@@ -256,7 +261,14 @@
                         @endif
 
                         <div class="flex flex-col gap-2.5">
-                            <a href="{{ route('register') }}" x-show="plan()" x-bind:href="registerUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40" x-text="bought().length ? @js(__('marketing.setup.result.cta_start_devices')) : @js(__('marketing.setup.result.cta_start'))">{{ __('marketing.setup.result.cta_start') }}</a>
+                            @if ($account === null)
+                                <a href="{{ route('register') }}" x-show="plan()" x-bind:href="registerUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40" x-text="bought().length ? @js(__('marketing.setup.result.cta_start_devices')) : @js(__('marketing.setup.result.cta_start'))">{{ __('marketing.setup.result.cta_start') }}</a>
+                            @elseif ($account === 'owner')
+                                {{-- Signed-in owner: the devices go to their own shop cart (confirmed there), no second registration. --}}
+                                <a href="{{ $wizard['urls']['shop'] }}" x-show="bought().length" x-bind:href="shopUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input bg-saffron-500 px-4 font-semibold text-ink no-underline hover:bg-[#D9932C] hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500/40">{{ __('marketing.setup.result.cta_shop') }}</a>
+                            @else
+                                <p class="rounded-input bg-white/10 p-3 text-sm text-[#C9CDC8]">{{ __('marketing.setup.result.signed_in') }}</p>
+                            @endif
                             <a href="{{ MarketingUrl::to('contact') }}?subject=devices" x-bind:href="quoteUrl()" class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-input border border-white/20 px-4 font-semibold text-paper no-underline hover:border-saffron-500 hover:text-saffron-500">{{ __('marketing.setup.result.cta_quote') }}</a>
                             @if ($shopOpen)
                                 <a href="{{ MarketingUrl::to('stands') }}" class="text-center text-sm font-semibold text-[#C9CDC8] hover:text-saffron-500">{{ __('marketing.setup.result.cta_stands') }}</a>
@@ -266,6 +278,38 @@
                 </div>
             </div>
         </section>
+
+        {{-- Product details (server-rendered; the description is ShopProduct::descriptionHtml(), raw HTML stripped). --}}
+        @foreach ($detailProducts as $product)
+            <dialog id="setup-product-{{ $product->public_id }}" aria-labelledby="setup-product-{{ $product->public_id }}-title"
+                class="m-auto w-[min(640px,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] bg-white p-0 text-ink shadow-xl backdrop:bg-ink/60"
+                x-data x-on:click.self="$el.close()">
+                <x-marketing.product-gallery :images="$product->imageUrls()" :alt="$product->translate()?->name ?? ''" />
+                <div class="flex flex-col gap-4 p-[clamp(20px,3vw,32px)]">
+                    <div class="flex items-start justify-between gap-4">
+                        <h2 id="setup-product-{{ $product->public_id }}-title" class="font-display text-2xl font-bold tracking-[-0.02em]">{{ $product->translate()?->name }}</h2>
+                        <form method="dialog">
+                            <button class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-line hover:bg-paper" aria-label="{{ __('shop.actions.close') }}">
+                                <x-ui.icon name="close" :size="18" />
+                            </button>
+                        </form>
+                    </div>
+                    <p class="flex flex-wrap items-baseline justify-between gap-2">
+                        <span class="font-display text-2xl font-bold">{{ $product->price()->format(omitZeroFraction: true) }} <span class="font-sans text-sm font-normal text-muted">{{ __('shop.per_unit') }}</span></span>
+                        @if ($availability = $product->availabilityText())
+                            <span class="text-sm font-semibold text-[#8A5A14]">{{ $availability }}</span>
+                        @endif
+                    </p>
+                    @if ($contents = $product->contentsText())
+                        <p class="text-[15px]"><span class="font-semibold">{{ __('shop.bundle_contents') }}:</span> {{ $contents }}</p>
+                    @endif
+                    @if ($description = $product->descriptionHtml())
+                        <div class="space-y-3 text-[15px] leading-relaxed text-muted [&_a]:text-forest-700 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:pl-5">{{ $description }}</div>
+                    @endif
+                    <p class="text-sm text-muted">{{ __('marketing.setup.result.details_note') }}</p>
+                </div>
+            </dialog>
+        @endforeach
     @endif
 
     {{-- Compatibility (server-rendered) --}}

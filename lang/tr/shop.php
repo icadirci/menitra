@@ -12,6 +12,12 @@ return [
     'subheading' => 'QR kodunuz basılı standlar ve uygulamalarımızla denenmiş cihazlar; adresinize gönderelim.',
     'empty' => 'Mağazada şu anda satışta ürün yok.',
     'added' => 'Sepete eklendi',
+    'wizard' => [
+        'heading' => 'Kurulum sihirbazında seçtiklerin',
+        'help' => 'Onaylarsan bu ürünler sepetine eklenir; adet ve kurulumu sepette değiştirebilirsin.',
+        'add' => 'Sepete ekle',
+        'dismiss' => 'Vazgeç',
+    ],
     'sold_out' => 'Tükendi',
     'on_order' => 'Siparişe göre tedarik',
     'on_order_days' => 'Siparişe göre tedarik · :days iş günü',
