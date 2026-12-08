@@ -23,14 +23,15 @@
 
 @section('content')
     {{-- Hero --}}
-    <section class="px-5 pt-[clamp(48px,6vw,88px)] pb-[clamp(56px,7vw,96px)] sm:px-6">
-        <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-[clamp(40px,5vw,64px)]">
+    <section class="px-5 pt-[clamp(40px,5vw,72px)] pb-[clamp(48px,5vw,72px)] sm:px-6">
+        {{-- Stacked below 1120px (copy first); beside it a 45/55 grid. --}}
+        <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-[clamp(40px,5vw,64px)] min-[1120px]:grid min-[1120px]:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] min-[1120px]:gap-10">
             <div class="flex min-w-0 flex-[1_1_440px] flex-col gap-[26px]">
                 <span class="animated fadeInUp inline-flex items-center gap-2 self-start rounded-full border border-line bg-white py-1.5 pr-3.5 pl-1.5 text-sm font-semibold text-[#3A403D]">
                     <span class="rounded-full bg-saffron-500 px-2.5 py-[3px] text-xs font-extrabold text-ink">{{ $restaurantApp?->earlyAccess ? __('marketing.early_access') : __('marketing.home.hero.badge_new') }}</span>
                     {{ __('marketing.home.hero.badge') }}
                 </span>
-                <h1 class="animated fadeInUp [animation-delay:80ms] font-display text-[clamp(44px,5.6vw,76px)] leading-[0.98] font-bold tracking-[-0.045em] text-balance">{{ __('marketing.home.hero.title') }}</h1>
+                <h1 class="animated fadeInUp [animation-delay:80ms] font-display text-[clamp(44px,5.6vw,76px)] leading-[0.98] font-bold tracking-[-0.045em] text-balance min-[1120px]:max-w-[7em]">{{ __('marketing.home.hero.title') }}</h1>
                 <p class="animated fadeInUp [animation-delay:160ms] max-w-[520px] text-[clamp(17px,1.4vw,19px)] text-pretty text-[#4C514E]">{{ __('marketing.home.hero.lead') }}</p>
                 <div class="animated fadeInUp [animation-delay:240ms] flex flex-wrap gap-3">
                     <x-ui.button :href="route('register')" size="lg">
@@ -56,10 +57,10 @@
             </div>
 
             {{--
-                Product shot: till, kitchen display, QR menu and waiter app. The photo has
-                its own backdrop, so it carries no frame: its edges dissolve into the page
-                (.hero-shot), it runs edge to edge when stacked and, beside the copy,
-                stays in the content column, aligned with the nav.
+                Product shot: till, kitchen display, QR menu, waiter app and table stand.
+                The photo has its own backdrop, so it carries no frame: its outer edges
+                fade into the page (.hero-shot). Stacked it runs edge to edge; beside the
+                copy it reaches a little past its column (see app.css).
             --}}
             <div class="hero-shot animated fadeIn [animation-delay:200ms] min-w-0 flex-[1_1_560px]">
                 <img src="{{ asset('slider.webp') }}" alt="{{ __('marketing.home.hero.visual_label') }}" width="1568" height="1003" fetchpriority="high" decoding="async" class="block h-auto w-full">

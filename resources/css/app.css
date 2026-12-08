@@ -158,10 +158,14 @@
 
 /*
  * Home hero product shot. The photo brings its own backdrop, so it has no frame:
- * its edges fade into the page (two gradients, intersected). Stacked, it runs
- * edge to edge; beside the copy it stays inside the content column, its right
- * edge on the same line as the nav. Kept here rather than in utilities so the
- * breakpoints apply in a fixed order.
+ * its edges fade into the page through three intersected gradients (sides,
+ * top/bottom, and a wider fade in the top-right corner where the wall and the
+ * leaves meet the edge), each kept clear of the devices, the cup and the
+ * stand. The image is never cropped or stretched. Stacked it runs edge to
+ * edge; in the 45/55 grid its transparent left edge reaches into the column
+ * gap and its right edge up to 96px past the content edge, always 40px+ clear
+ * of the window. Kept here rather than in utilities so the breakpoints apply
+ * in a fixed order.
  */
 .hero-shot {
     margin-inline: -20px;
@@ -169,8 +173,9 @@
 
 .hero-shot img {
     --hero-shot-mask:
-        linear-gradient(to right, transparent, #000 12%, #000 94%, transparent),
-        linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
+        linear-gradient(to right, transparent, #000 6%, #000 96.5%, transparent),
+        linear-gradient(to bottom, transparent, #000 8%, #000 94%, transparent),
+        radial-gradient(ellipse 26% 60% at 100% 0, transparent 20%, #000 60%);
     max-width: 860px;
     margin-inline: auto;
     -webkit-mask-image: var(--hero-shot-mask);
@@ -185,16 +190,13 @@
     }
 }
 
-/* Side by side: no bleed, so the photo lines up with the nav and the copy. */
 @media (min-width: 1120px) {
     .hero-shot {
-        margin-inline: 0;
+        margin-left: -40px;
+        margin-right: calc(-1 * clamp(0px, (100vw - 1200px) / 2 - 40px, 96px));
     }
 
     .hero-shot img {
-        --hero-shot-mask:
-            linear-gradient(to right, transparent, #000 14%, #000 95%, transparent),
-            linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
         max-width: none;
     }
 }
