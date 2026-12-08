@@ -158,6 +158,10 @@ export function setupWizard(config) {
             return this.purchases().reduce((sum, line) => sum + line.qty * line.product.price, 0);
         },
 
+        ownable() {
+            return this.devices().filter((d) => OWNABLE.includes(d.key));
+        },
+
         // Installation -------------------------------------------------------
 
         onsiteFee() {
