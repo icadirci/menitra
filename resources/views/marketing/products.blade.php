@@ -14,11 +14,6 @@
     $demoUrl = MarketingUrl::to('contact').'?subject=demo';
     // Sections available on every plan (green) vs. with the restaurant app (saffron).
     $onEveryPlan = ['qr' => true, 'kasa' => false, 'garson' => false, 'mutfak' => false, 'panel' => true, 'donanim' => true, 'karsilastir' => true];
-    $phoneStyles = [
-        'kiln' => ['screen' => 'bg-[#F4EFE6] text-[#2B211A]', 'cover' => 'bg-[#2B211A] text-[#F4EFE6]', 'name' => 'font-sans text-[15px] font-extrabold tracking-[0.2em]', 'dish' => '#E9DCCB'],
-        'lodos' => ['screen' => 'bg-[#F7F3EA] text-[#183A4A]', 'cover' => 'bg-[#183A4A] text-[#F7F3EA]', 'name' => 'font-display text-[19px] font-bold tracking-[-0.03em]', 'dish' => '#E5DCC8'],
-        'konak' => ['screen' => 'bg-[#FBF4EA] text-[#5A2A1A]', 'cover' => 'bg-[#7A2E1E] text-[#FBF4EA]', 'name' => 'font-serif text-base font-semibold italic', 'dish' => '#EFDCC4'],
-    ];
     $floorTile = [
         'free' => 'border-[1.5px] border-dashed border-[#C9CDC6] bg-white text-[#17704A]',
         'busy' => 'border border-[#C9D6F3] bg-[#EEF2FC] text-[#2A55B0]',
@@ -28,6 +23,8 @@
     ];
     $floor = [['free', ''], ['busy', '₺640'], ['kitchen', '₺2.180'], ['ready', '₺1.560'], ['free', ''], ['bill', '₺4.920'], ['busy', '₺3.870'], ['free', ''], ['busy', '₺980'], ['free', ''], ['kitchen', '₺6.340'], ['free', ''], ['bill', '₺4.500'], ['ready', ''], ['busy', '₺1.240'], ['free', ''], ['busy', '₺2.310'], ['free', '']];
     $kdsTone = ['new' => 'border-saffron-500 text-saffron-500', 'prep' => 'border-[#6FA8FF] text-[#6FA8FF]', 'ready' => 'border-[#5FD39A] text-[#5FD39A]'];
+    // Sections whose visual is a product photo filling its box (no padding).
+    $photoVisuals = ['qr', 'garson'];
     $visualBg = ['qr' => 'bg-[#EEE7DA]', 'kasa' => 'bg-forest-100', 'garson' => 'bg-[#FDF5E6]', 'mutfak' => 'bg-[#E8E9E5]', 'panel' => 'bg-forest-100'];
 @endphp
 
@@ -78,28 +75,10 @@
                         <p class="text-[17px] text-pretty text-[#4C514E]">{{ $section['body'] }}</p>
                     </div>
 
-                    <div @class(['flex min-w-0 flex-[1_1_540px] items-center justify-center overflow-hidden rounded-panel', $visualBg[$id], 'min-h-[380px] p-[clamp(20px,3vw,36px)]' => $id !== 'garson']) data-animate="fadeInUp" data-animate-delay="100" aria-hidden="true">
+                    <div @class(['flex min-w-0 flex-[1_1_540px] items-center justify-center overflow-hidden rounded-panel', $visualBg[$id], 'min-h-[380px] p-[clamp(20px,3vw,36px)]' => ! in_array($id, $photoVisuals, true)]) data-animate="fadeInUp" data-animate-delay="100" aria-hidden="true">
                         @switch($id)
                             @case('qr')
-                                <div class="flex items-end justify-center gap-4">
-                                    @foreach ($mock['phones'] as $phone)
-                                        @php($style = $phoneStyles[$phone['style']])
-                                        <div @class(['shrink-0 rounded-[30px] bg-ink p-[7px] shadow-[0_24px_40px_-24px_rgb(21_25_26/0.5)]', 'h-[380px] w-[190px]' => $loop->index === 1, 'h-[310px] w-[150px] max-sm:hidden' => $loop->index !== 1])>
-                                            <div class="flex size-full flex-col overflow-hidden rounded-3xl {{ $style['screen'] }}">
-                                                <div @class(['mb-1.5 flex shrink-0 flex-col justify-end px-3 pb-2.5', $style['cover'], 'h-24' => $loop->index === 1, 'h-20' => $loop->index !== 1])>
-                                                    <span class="{{ $style['name'] }}">{{ $phone['name'] }}</span>
-                                                    <span class="text-[10px] opacity-80">{{ $phone['sub'] }}</span>
-                                                </div>
-                                                @foreach ($phone['items'] as [$dish, $name, $price])
-                                                    <div class="flex items-center gap-2 px-2.5 py-1.5">
-                                                        <div class="w-10 shrink-0 overflow-hidden rounded-lg"><x-marketing.dish :kind="$dish" :bg="$style['dish']" pad="8%" /></div>
-                                                        <span class="flex min-w-0 flex-col leading-tight"><strong class="truncate text-[11px]">{{ $name }}</strong><span class="text-[10.5px] font-bold">{{ $price }}</span></span>
-                                                    </div>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
+                                <img src="{{ asset('qr-menus.webp') }}" alt="" width="1536" height="1024" loading="lazy" decoding="async" class="block h-auto w-full">
                                 @break
 
                             @case('kasa')

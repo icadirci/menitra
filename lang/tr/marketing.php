@@ -491,11 +491,6 @@ return [
             ],
         ],
         'mock' => [
-            'phones' => [
-                ['name' => 'KILN', 'sub' => 'Specialty coffee', 'style' => 'kiln', 'items' => [['latte', 'Flat white', '₺140'], ['croissant', 'Tereyağlı kruvasan', '₺120'], ['coldbrew', 'Cold brew', '₺150']]],
-                ['name' => 'Lodos', 'sub' => 'Balık & Meze', 'style' => 'lodos', 'items' => [['plate', 'Izgara levrek', '₺1.500'], ['salad', 'Meze tabağı', '₺1.150'], ['wine', 'Ev şarabı', '₺450']]],
-                ['name' => 'Kahve Konağı', 'sub' => 'Türk kahvesi & tatlı', 'style' => 'konak', 'items' => [['turkish', 'Türk kahvesi', '₺140'], ['baklava', 'Fıstıklı baklava', '₺260'], ['tea', 'İnce belli çay', '₺45']]],
-            ],
             'floor_title' => 'Menitra Kasa · Masa planı',
             'floor_status' => 'Bağlı',
             'legend' => ['free' => 'Boş', 'busy' => 'Dolu', 'kitchen' => 'Mutfakta', 'ready' => 'Hazır', 'bill' => 'Hesap istedi'],

@@ -491,11 +491,6 @@ return [
             ],
         ],
         'mock' => [
-            'phones' => [
-                ['name' => 'KILN', 'sub' => 'Specialty coffee', 'style' => 'kiln', 'items' => [['latte', 'Flat white', '₺140'], ['croissant', 'Butter croissant', '₺120'], ['coldbrew', 'Cold brew', '₺150']]],
-                ['name' => 'Lodos', 'sub' => 'Fish & Meze', 'style' => 'lodos', 'items' => [['plate', 'Grilled sea bass', '₺1,500'], ['salad', 'Meze platter', '₺1,150'], ['wine', 'House wine', '₺450']]],
-                ['name' => 'Kahve Konağı', 'sub' => 'Turkish coffee & desserts', 'style' => 'konak', 'items' => [['turkish', 'Turkish coffee', '₺140'], ['baklava', 'Pistachio baklava', '₺260'], ['tea', 'Turkish tea', '₺45']]],
-            ],
             'floor_title' => 'Menitra Till · Floor plan',
             'floor_status' => 'Connected',
             'legend' => ['free' => 'Free', 'busy' => 'Seated', 'kitchen' => 'Cooking', 'ready' => 'Ready', 'bill' => 'Bill requested'],
