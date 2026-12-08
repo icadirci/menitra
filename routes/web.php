@@ -4,6 +4,7 @@ use App\Http\Controllers\Marketing\ContactController;
 use App\Http\Controllers\Marketing\HomeController;
 use App\Http\Controllers\Marketing\PricingController;
 use App\Http\Controllers\Marketing\ProductsController;
+use App\Http\Controllers\Marketing\SetupController;
 use App\Http\Controllers\Marketing\SitemapController;
 use App\Http\Controllers\Marketing\StandsController;
 use App\Http\Controllers\Marketing\ThemeShowcaseController;
@@ -34,6 +35,7 @@ $marketingPaths = [
     'features' => ['tr' => 'ozellikler', 'en' => 'features'], // former page, 301 → products
     'pricing' => ['tr' => 'fiyatlar', 'en' => 'pricing'],
     'stands' => ['tr' => 'qr-stand', 'en' => 'qr-stands'],
+    'setup' => ['tr' => 'kurulum', 'en' => 'setup'],
     'contact' => ['tr' => 'iletisim', 'en' => 'contact'],
     'themes' => ['tr' => 'temalar', 'en' => 'themes'],
     'privacy' => ['tr' => 'gizlilik', 'en' => 'privacy'],
@@ -56,6 +58,7 @@ Route::domain(config('tenancy.central_domain'))->group(function () use ($marketi
                 );
                 Route::get($marketingPaths['pricing'][$locale] ?? 'pricing', PricingController::class)->name('pricing');
                 Route::get($marketingPaths['stands'][$locale] ?? 'qr-stands', StandsController::class)->name('stands');
+                Route::get($marketingPaths['setup'][$locale] ?? 'setup', SetupController::class)->name('setup');
                 Route::get($marketingPaths['themes'][$locale] ?? 'themes', ThemeShowcaseController::class)->name('themes');
                 Route::get($marketingPaths['contact'][$locale] ?? 'contact', [ContactController::class, 'show'])->name('contact');
                 Route::post($marketingPaths['contact'][$locale] ?? 'contact', [ContactController::class, 'store'])

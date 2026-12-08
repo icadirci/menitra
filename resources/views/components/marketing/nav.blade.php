@@ -7,7 +7,7 @@
     $links = [
         ['label' => __('marketing.nav.qr'), 'href' => MarketingUrl::to('products', fragment: 'qr')],
         ['label' => __('marketing.nav.app'), 'href' => MarketingUrl::to('products', fragment: 'kasa')],
-        ['label' => __('marketing.nav.how'), 'href' => MarketingUrl::to('home', fragment: 'senkron')],
+        ['label' => __('marketing.nav.setup'), 'href' => MarketingUrl::to('setup'), 'page' => 'setup'],
         ['label' => __('marketing.nav.pricing'), 'href' => MarketingUrl::to('pricing'), 'page' => 'pricing'],
         ['label' => __('marketing.nav.contact'), 'href' => MarketingUrl::to('contact'), 'page' => 'contact'],
     ];

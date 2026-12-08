@@ -16,7 +16,7 @@ final class MarketingUrl
      *
      * @var list<string>
      */
-    public const array PAGES = ['home', 'products', 'themes', 'pricing', 'stands', 'contact', 'privacy', 'terms'];
+    public const array PAGES = ['home', 'products', 'setup', 'themes', 'pricing', 'stands', 'contact', 'privacy', 'terms'];
 
     public static function to(string $page, ?string $locale = null, ?string $fragment = null): string
     {

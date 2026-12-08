@@ -110,6 +110,8 @@
 
 ## Public forms
 - The contact form validates through `ContactRequest`, is rate limited per IP (`throttle:contact`) and has a honeypot; a filled honeypot answers like a success and sends nothing.
+- The contact page's `?message=` prefill (setup wizard quote) is visitor input: strings only, capped at `ContactController::PREFILL_MAX`, rendered escaped in the textarea and sent only when the visitor submits the form.
+- The setup wizard (`/kurulum`) is display only: it stores and submits nothing; its links carry quantities, never amounts, and registration validates them like the pricing calculator's hint.
 - Contact messages are only mailed (queued), never stored. The mail renders visitor input escaped (HTML view + plain text, no Markdown) and uses it only as Reply-To, never as From; names with line breaks are rejected.
 
 ## Sessions and domains

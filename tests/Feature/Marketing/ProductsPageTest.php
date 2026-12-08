@@ -104,10 +104,14 @@ class ProductsPageTest extends TestCase
         $tr = $this->get('/')->getContent();
         $en = $this->get('/en')->getContent();
 
-        foreach (['qr', 'kasa', 'garson', 'mutfak', 'panel', 'donanim'] as $fragment) {
+        foreach (['qr', 'kasa', 'garson', 'mutfak', 'panel'] as $fragment) {
             $this->assertStringContainsString('href="'.url('/urunler').'#'.$fragment.'"', $tr, "#{$fragment}");
             $this->assertStringContainsString('href="'.url('/en/products').'#'.$fragment.'"', $en, "#{$fragment}");
         }
+
+        // Hardware compatibility moved to the setup wizard page (2026-12-08).
+        $this->assertStringContainsString('href="'.url('/kurulum').'#uyumluluk"', $tr);
+        $this->assertStringContainsString('href="'.url('/en/setup').'#uyumluluk"', $en);
     }
 
     public function test_language_switcher_links_to_the_products_page_in_the_other_locale(): void

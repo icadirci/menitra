@@ -177,7 +177,10 @@
                     <p class="text-sm font-bold tracking-[0.06em] text-saffron-500 uppercase">{{ $copy['hardware']['eyebrow'] }}</p>
                     <h2 class="font-display text-[clamp(32px,3.6vw,48px)] leading-[1.02] font-bold tracking-[-0.04em]">{{ $copy['hardware']['title'] }}</h2>
                 </div>
-                <p class="max-w-[440px] text-[#B5BBB7]">{{ $copy['hardware']['lead'] }}</p>
+                <div class="flex max-w-[440px] flex-col items-start gap-3">
+                    <p class="text-[#B5BBB7]">{{ $copy['hardware']['lead'] }}</p>
+                    <a href="{{ \App\Support\MarketingUrl::to('setup') }}" class="inline-flex items-center gap-2 font-semibold text-saffron-500 no-underline hover:text-paper">{{ __('marketing.setup.products_link') }}<x-ui.icon name="arrow-right" :size="16" :stroke="2.2" /></a>
+                </div>
             </div>
             <div class="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-3.5">
                 @foreach ($copy['hardware']['items'] as $item)

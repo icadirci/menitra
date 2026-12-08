@@ -25,7 +25,7 @@ With "pay now" at registration the plan is paid first; the stands wait in the ca
 
 | Table | Scope | Notes |
 |---|---|---|
-| `shop_settings` | platform, single row | `is_enabled` (default closed), `shipping_amount`, `free_shipping_from`, delivery days, `notification_email` |
+| `shop_settings` | platform, single row | `is_enabled` (default closed), `shipping_amount`, `free_shipping_from`, delivery days, `notification_email`, on-site installation (`onsite_setup_*`, used by the [setup wizard](setup-wizard.md)) |
 | `shop_products` + translations | platform | price in kuruş (KDV included), image, `is_personalized`, `stock_quantity` (null = not tracked), `max_per_order`, `is_active`. Never deleted |
 | `shop_product_images` | platform | additional images (`path`, `sort_order`, max 8) after the cover in `shop_products.image_path`; written only by `ShopProduct::syncGallery()`, removed files are deleted after commit |
 | `shop_cart_items` | tenant | product + QR code + quantity; stored so a registration choice survives verification on another device |

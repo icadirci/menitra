@@ -97,7 +97,7 @@
                                     placeholder="{{ __('marketing.contact_page.placeholders.message') }}"
                                     @error('message') aria-invalid="true" aria-describedby="message-error" @enderror
                                     @class([...$inputClasses('message'), 'resize-y py-3.5'])
-                                >{{ old('message') }}</textarea>
+                                >{{ old('message', $prefilledMessage) }}</textarea>
                                 @error('message')
                                     <p id="message-error" class="text-[13px] font-medium text-danger">{{ $message }}</p>
                                 @enderror

@@ -60,6 +60,29 @@ final readonly class PricingPlan
         return $limit === null || $limit >= 1;
     }
 
+    /**
+     * Display data for the Alpine calculators (pricing page, setup wizard),
+     * amounts in minor units; null limits mean unlimited. The server prices
+     * everything again at registration (BillingCalculator).
+     *
+     * @return array{code: string, name: string, monthly: int, yearly: int, maxLocations: ?int, maxTables: ?int, included: int, extraMonthly: ?int, extraYearly: ?int}
+     */
+    public function toCalculator(): array
+    {
+        return [
+            'code' => $this->code,
+            'name' => $this->name,
+            'monthly' => $this->monthly->minor,
+            'yearly' => $this->yearly?->minor ?? $this->monthly->minor * 12,
+            'maxLocations' => $this->isUnlimited(PlanFeature::MaxLocations) ? null : ($this->limit(PlanFeature::MaxLocations) ?? 1),
+            'maxTables' => $this->isUnlimited(PlanFeature::MaxTables) ? null : ($this->limit(PlanFeature::MaxTables) ?? 0),
+            'included' => $this->includedLocations ?? 1,
+            'extraMonthly' => $this->extraLocationMonthly?->minor,
+            'extraYearly' => $this->extraLocationYearly?->minor
+                ?? ($this->extraLocationMonthly ? $this->extraLocationMonthly->minor * 12 : null),
+        ];
+    }
+
     public function isUnlimited(PlanFeature $feature): bool
     {
         return ! $feature->isBoolean()

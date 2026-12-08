@@ -159,6 +159,13 @@ return [
             'max_delivery_days' => 'Delivery to (business days)',
             'notification_email' => 'Email for new orders',
             'notification_email_help' => 'If empty, the contact email from the site settings is used.',
+            'onsite_title' => 'On-site installation',
+            'onsite_help' => 'Shown in the setup wizard (/en/setup). The home province has its own fee; every other province pays the standard fee.',
+            'onsite_enabled' => 'On-site installation offered',
+            'onsite_home_province' => 'Home province',
+            'onsite_home_amount' => 'Fee in the home province',
+            'onsite_home_amount_help' => 'VAT included. 0 = free.',
+            'onsite_amount' => 'Fee in other provinces',
         ],
         'products' => [
             'singular' => 'Product',

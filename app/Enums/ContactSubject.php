@@ -11,6 +11,7 @@ enum ContactSubject: string
 {
     case Pricing = 'pricing';
     case Setup = 'setup';
+    case Devices = 'devices';
     case Billing = 'billing';
     case Issue = 'issue';
     case Partnership = 'partnership';

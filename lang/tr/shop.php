@@ -159,6 +159,13 @@ return [
             'max_delivery_days' => 'Teslimat en çok (iş günü)',
             'notification_email' => 'Yeni sipariş bildirimi e-postası',
             'notification_email_help' => 'Boşsa site ayarlarındaki iletişim e-postası kullanılır.',
+            'onsite_title' => 'Yerinde kurulum',
+            'onsite_help' => 'Kurulum sihirbazında (/kurulum) gösterilir. Ana ilde ayrı ücret, diğer bütün illerde sabit ücret uygulanır.',
+            'onsite_enabled' => 'Yerinde kurulum sunuluyor',
+            'onsite_home_province' => 'Ana il',
+            'onsite_home_amount' => 'Ana ildeki ücret',
+            'onsite_home_amount_help' => 'KDV dahil. 0 = ücretsiz.',
+            'onsite_amount' => 'Diğer illerdeki ücret',
         ],
         'products' => [
             'singular' => 'Ürün',

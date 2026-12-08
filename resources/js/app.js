@@ -3,7 +3,9 @@ import './bootstrap';
 import { startAlpine } from './lib/alpine';
 import { startReveal } from './lib/reveal';
 import { startGoogleTag } from './lib/google-tag';
+import { registerSetupWizard } from './lib/setup-wizard';
 
+registerSetupWizard();
 startAlpine();
 startReveal();
 startGoogleTag();

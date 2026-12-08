@@ -26,7 +26,8 @@
         ],
         __('marketing.footer.support') => [
             ['label' => __('marketing.footer.help'), 'href' => MarketingUrl::to('home', fragment: 'faq')],
-            ['label' => __('marketing.footer.hardware'), 'href' => MarketingUrl::to('products', fragment: 'donanim')],
+            ['label' => __('marketing.nav.setup'), 'href' => MarketingUrl::to('setup')],
+            ['label' => __('marketing.footer.hardware'), 'href' => MarketingUrl::to('setup', fragment: 'uyumluluk')],
             ['label' => __('marketing.footer.register'), 'href' => route('register')],
             ['label' => __('marketing.footer.login'), 'href' => route('login')],
             ['label' => __('marketing.footer.reset'), 'href' => route('password.request')],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Support\Money;
+use App\Support\TurkishProvinces;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -23,12 +24,20 @@ class ShopSetting extends Model
         'min_delivery_days',
         'max_delivery_days',
         'notification_email',
+        'onsite_setup_enabled',
+        'onsite_setup_home_province',
+        'onsite_setup_home_amount',
+        'onsite_setup_amount',
     ];
 
     /** @var array<string, mixed> */
     protected $attributes = [
         'is_enabled' => false,
         'shipping_amount' => 0,
+        'onsite_setup_enabled' => true,
+        'onsite_setup_home_province' => 'Şanlıurfa',
+        'onsite_setup_home_amount' => 0,
+        'onsite_setup_amount' => 1_000_000,
     ];
 
     protected function casts(): array
@@ -39,6 +48,9 @@ class ShopSetting extends Model
             'free_shipping_from' => 'integer',
             'min_delivery_days' => 'integer',
             'max_delivery_days' => 'integer',
+            'onsite_setup_enabled' => 'boolean',
+            'onsite_setup_home_amount' => 'integer',
+            'onsite_setup_amount' => 'integer',
         ];
     }
 
@@ -61,6 +73,20 @@ class ShopSetting extends Model
     public function freeShippingFrom(): ?Money
     {
         return $this->free_shipping_from === null ? null : Money::fromMinor($this->free_shipping_from);
+    }
+
+    /**
+     * On-site installation fee for a province (setup wizard): the home amount
+     * in the home province, the standard fee elsewhere; null when switched
+     * off or the province is unknown.
+     */
+    public function onsiteSetupFee(string $province): ?Money
+    {
+        if (! $this->onsite_setup_enabled || ! in_array($province, TurkishProvinces::ALL, true)) {
+            return null;
+        }
+
+        return Money::fromMinor($province === $this->onsite_setup_home_province ? $this->onsite_setup_home_amount : $this->onsite_setup_amount);
     }
 
     /**
