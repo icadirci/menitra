@@ -1,11 +1,14 @@
 {{--
     Swipeable product images (scroll snap; works without JS). Alpine only adds
-    the previous/next buttons and the counter.
+    the previous/next buttons and the counter. fit="contain" shows each image
+    whole (letterboxed on the paper colour) instead of cropping it to 4:3.
 --}}
-@props(['images', 'alt'])
+@props(['images', 'alt', 'fit' => 'cover'])
+
+@php($fitClass = $fit === 'contain' ? 'object-contain bg-paper' : 'object-cover')
 
 @if (count($images) === 1)
-    <img src="{{ $images[0] }}" alt="{{ $alt }}" width="600" height="450" loading="lazy" class="aspect-[4/3] w-full object-cover">
+    <img src="{{ $images[0] }}" alt="{{ $alt }}" width="600" height="450" loading="lazy" class="aspect-[4/3] w-full {{ $fitClass }}">
 @elseif (count($images) > 1)
     <div class="relative"
         role="group"
@@ -16,7 +19,7 @@
             class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             x-on:scroll.debounce.100ms="active = Math.round($el.scrollLeft / $el.clientWidth)">
             @foreach ($images as $index => $url)
-                <img src="{{ $url }}" alt="{{ $alt }} ({{ $index + 1 }}/{{ count($images) }})" width="600" height="450" loading="lazy" class="aspect-[4/3] w-full flex-none snap-start object-cover">
+                <img src="{{ $url }}" alt="{{ $alt }} ({{ $index + 1 }}/{{ count($images) }})" width="600" height="450" loading="lazy" class="aspect-[4/3] w-full flex-none snap-start {{ $fitClass }}">
             @endforeach
         </div>
         <button type="button" x-cloak x-on:click="go(-1)" aria-label="{{ __('shop.gallery_prev') }}"

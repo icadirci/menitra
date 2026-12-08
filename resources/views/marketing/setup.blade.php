@@ -284,7 +284,7 @@
             <dialog id="setup-product-{{ $product->public_id }}" aria-labelledby="setup-product-{{ $product->public_id }}-title"
                 class="m-auto w-[min(640px,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] bg-white p-0 text-ink shadow-xl backdrop:bg-ink/60"
                 x-data x-on:click.self="$el.close()">
-                <x-marketing.product-gallery :images="$product->imageUrls()" :alt="$product->translate()?->name ?? ''" />
+                <x-marketing.product-gallery :images="$product->imageUrls()" :alt="$product->translate()?->name ?? ''" fit="contain" />
                 <div class="flex flex-col gap-4 p-[clamp(20px,3vw,32px)]">
                     <div class="flex items-start justify-between gap-4">
                         <h2 id="setup-product-{{ $product->public_id }}-title" class="font-display text-2xl font-bold tracking-[-0.02em]">{{ $product->translate()?->name }}</h2>
