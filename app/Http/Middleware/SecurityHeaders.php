@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   exception); everything else matches the public profile.
  * A public page that rendered the Google Ads tag (GoogleTag, marketing,
  * registration and email verification only) additionally allows Google's
- * tag origins for that response only; still no inline scripts.
+ * tag origins and the hash of its one inline snippet, for that response only.
  * Headers a response already carries are never overwritten.
  */
 final class SecurityHeaders
@@ -91,6 +91,8 @@ final class SecurityHeaders
             foreach (GoogleTag::CSP as $directive => $sources) {
                 $directives[$directive] = [...($directives[$directive] ?? []), ...$sources];
             }
+
+            $directives['script-src'][] = GoogleTag::snippetHash();
         }
 
         return implode('; ', array_map(

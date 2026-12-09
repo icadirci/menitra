@@ -3,7 +3,6 @@
 @section('title', __('auth.verify.title'))
 @section('subtitle', __('auth.verify.body'))
 
-{{-- First page after registration: reports the sign-up conversion (GoogleTag). --}}
 @section('tracking')
     <x-google-tag />
 @endsection

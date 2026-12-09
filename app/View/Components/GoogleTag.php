@@ -10,10 +10,10 @@ use Illuminate\Http\Request;
 use Illuminate\View\Component;
 
 /**
- * <x-google-tag />: the Google Ads tag config and the cookie consent banner.
- * Placed only on the marketing pages, /register and /email/verify. Renders
- * nothing while no tag id is configured. The tag itself is loaded by
- * resources/js/lib/google-tag.js after consent (no inline script).
+ * <x-google-tag />: the Google Ads snippet for the <head> (tracking section of
+ * layouts.public) plus the cookie consent banner at the end of the body.
+ * Placed only on the marketing pages, /register and /email/verify; renders
+ * nothing outside production.
  */
 final class GoogleTag extends Component
 {
@@ -21,18 +21,13 @@ final class GoogleTag extends Component
 
     public function shouldRender(): bool
     {
-        return $this->tag->enabled();
+        return app()->isProduction();
     }
 
     public function render(): View
     {
         $this->tag->markRendered($this->request);
 
-        return view('components.google-tag', [
-            'tagId' => $this->tag->id(),
-            'signupConversion' => $this->request->hasSession() && $this->tag->pullSignupConversion($this->request->session())
-                ? $this->tag->signupConversion()
-                : null,
-        ]);
+        return view('components.google-tag', ['id' => Tag::ID, 'snippet' => Tag::SNIPPET]);
     }
 }

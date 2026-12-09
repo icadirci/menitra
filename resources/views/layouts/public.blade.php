@@ -10,12 +10,13 @@
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     @stack('meta')
     <title>@yield('document_title') · {{ __('auth.brand') }}</title>
+    {{-- Google Ads tag, opted in only by marketing, /register and /email/verify. --}}
+    @yield('tracking')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 {{-- Shared shell for the public site and auth pages (app.css + app.js only). --}}
 <body class="min-h-screen bg-paper font-sans text-base/normal text-ink">
     @yield('body')
-    {{-- Google Ads tag + consent banner, opted in only by marketing, /register and /email/verify. --}}
-    @yield('tracking')
+    @stack('body_end')
 </body>
 </html>

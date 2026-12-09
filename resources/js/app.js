@@ -2,7 +2,7 @@
 import './bootstrap';
 import { startAlpine } from './lib/alpine';
 import { startReveal } from './lib/reveal';
-import { startGoogleTag } from './lib/google-tag';
+import { startConsentBanner } from './lib/consent';
 import { registerSetupWizard } from './lib/setup-wizard';
 import { registerBlog } from './lib/blog';
 
@@ -10,4 +10,4 @@ registerSetupWizard();
 registerBlog();
 startAlpine();
 startReveal();
-startGoogleTag();
+startConsentBanner();

@@ -52,13 +52,13 @@ return [
                 'title' => '4. Cookies',
                 'paragraphs' => [
                     'The website and business panel use strictly necessary cookies for your session and form security (CSRF).',
-                    'The marketing pages, the registration page and the email verification page use the Google Ads tag and its cookies to measure how our ads perform, only with your explicit consent (KVKK Art. 5/1). Without consent no request is sent to Google. You can change your choice at any time with the "Cookie settings" link at the bottom of the page. The business panel and the account page use no advertising cookies.',
+                    'The marketing pages, the registration page and the email verification page use the Google Ads tag to measure how our ads perform. Its cookies are set only with your explicit consent (KVKK Art. 5/1). Without consent no cookies are set and no ad personalisation takes place; the tag may still send Google cookieless, limited measurement signals (page visited, browser details, IP address). You can change your choice at any time with the "Cookie settings" link at the bottom of the page. The business panel and the account page use no advertising cookies.',
                     'QR menu pages use no cookies and start no session.',
                 ],
             ],
             [
                 'title' => '5. Transfers',
-                'paragraphs' => ['Data may be shared with our hosting, email delivery and infrastructure providers only as far as needed to provide the service and in line with KVKK Articles 8 and 9. [List of providers and cross-border transfer details to be added.] Data may be shared with authorities where required by law.', 'If you accept Google Ads cookies, the page you visit, browser and device details, your IP address and ad click details are transferred to Google LLC (USA). This cross-border transfer is based on the explicit consent you give in the cookie banner (KVKK Art. 9).'],
+                'paragraphs' => ['Data may be shared with our hosting, email delivery and infrastructure providers only as far as needed to provide the service and in line with KVKK Articles 8 and 9. [List of providers and cross-border transfer details to be added.] Data may be shared with authorities where required by law.', 'On pages with the Google Ads tag, the page you visit, browser and device details and your IP address are transferred to Google LLC (USA); if you accept the cookies, cookie and ad click details are added. [The legal basis of this cross-border transfer is to be settled in the legal review.]'],
             ],
             [
                 'title' => '6. Retention',

@@ -51,13 +51,13 @@ return [
                 'title' => '4. Çerezler',
                 'paragraphs' => [
                     'Web sitesi ve işletme paneli, oturumunuzu ve form güvenliğini (CSRF) sağlamak için zorunlu çerezler kullanır.',
-                    'Tanıtım sayfaları, kayıt sayfası ve e-posta doğrulama sayfası, yalnızca açık rızanızla (KVKK m.5/1) reklamlarımızın etkisini ölçmek için Google Ads etiketini ve çerezlerini kullanır. Onay vermezseniz Google\'a hiçbir istek gönderilmez. Tercihinizi sayfa altındaki "Çerez tercihleri" bağlantısıyla dilediğiniz zaman değiştirebilirsiniz. İşletme paneli ve hesap sayfası reklam çerezi kullanmaz.',
+                    'Tanıtım sayfaları, kayıt sayfası ve e-posta doğrulama sayfası, reklamlarımızın etkisini ölçmek için Google Ads etiketini kullanır. Etiketin çerezleri yalnızca açık rızanızla (KVKK m.5/1) yazılır. Onay vermezseniz çerez yazılmaz ve reklam kişiselleştirmesi yapılmaz; etiket yine de Google\'a çerezsiz, sınırlı ölçüm sinyalleri (ziyaret edilen sayfa, tarayıcı bilgisi, IP adresi) gönderebilir. Tercihinizi sayfa altındaki "Çerez tercihleri" bağlantısıyla dilediğiniz zaman değiştirebilirsiniz. İşletme paneli ve hesap sayfası reklam çerezi kullanmaz.',
                     'QR menü sayfaları çerez kullanmaz ve oturum başlatmaz.',
                 ],
             ],
             [
                 'title' => '5. Aktarım',
-                'paragraphs' => ['Veriler; barındırma, e-posta gönderimi ve teknik altyapı hizmeti aldığımız tedarikçilerle, yalnızca hizmetin sunulması için gerekli ölçüde ve KVKK m.8 ve m.9\'a uygun olarak paylaşılabilir. [Tedarikçi listesi ve yurt dışı aktarım bilgisi eklenecek.] Yasal zorunluluk hâlinde yetkili kurumlarla paylaşılabilir.', 'Google Ads çerezlerine onay verirseniz; ziyaret ettiğiniz sayfa, tarayıcı ve cihaz bilgileri, IP adresi ve reklam tıklaması bilgileri Google LLC\'ye (ABD) aktarılır. Bu yurt dışı aktarım, çerez onayında verdiğiniz açık rızaya (KVKK m.9) dayanır.'],
+                'paragraphs' => ['Veriler; barındırma, e-posta gönderimi ve teknik altyapı hizmeti aldığımız tedarikçilerle, yalnızca hizmetin sunulması için gerekli ölçüde ve KVKK m.8 ve m.9\'a uygun olarak paylaşılabilir. [Tedarikçi listesi ve yurt dışı aktarım bilgisi eklenecek.] Yasal zorunluluk hâlinde yetkili kurumlarla paylaşılabilir.', 'Google Ads etiketi bulunan sayfalarda ziyaret ettiğiniz sayfa, tarayıcı ve cihaz bilgileri ve IP adresi Google LLC\'ye (ABD) aktarılır; çerezlere onay verirseniz buna çerez ve reklam tıklaması bilgileri de eklenir. [Bu yurt dışı aktarımın hukuki dayanağı hukuki incelemede netleştirilecek.]'],
             ],
             [
                 'title' => '6. Saklama süresi',
